@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.alexscaves.forlorn;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import dev.linqfy.bigCasares.modules.alexscaves.core.enchant.ModEnchantment;
 import dev.linqfy.bigCasares.modules.alexscaves.core.enchant.ModEnchantments;
 import dev.linqfy.bigCasares.modules.alexscaves.core.mob.ModMobService;
@@ -102,6 +103,9 @@ public final class TotemOfPossession implements Listener, Runnable, AutoCloseabl
     /** Mod {@code hurtEnemy}: a hit with the totem binds what it hits, unless the being is too powerful. */
     @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
     public void onHit(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (!(event.getDamager() instanceof Player player) || event.getCause() != EntityDamageEvent.DamageCause.ENTITY_ATTACK
             || !(event.getEntity() instanceof LivingEntity target)) {
             return;
@@ -167,8 +171,7 @@ public final class TotemOfPossession implements Listener, Runnable, AutoCloseabl
 
     private boolean askProtections(Player user, LivingEntity victim) {
         DamageSource source = DamageSource.builder(DamageType.GENERIC).withCausingEntity(user).withDirectEntity(user).build();
-        EntityDamageByEntityEvent probe = new EntityDamageByEntityEvent(user, victim, EntityDamageEvent.DamageCause.CUSTOM, source, 1.0);
-        return probe.callEvent();
+        return new HarmProbeEvent(user, victim, EntityDamageEvent.DamageCause.CUSTOM, source).ask();
     }
 
     private UUID boundOf(ItemStack totem) {
@@ -239,7 +242,9 @@ public final class TotemOfPossession implements Listener, Runnable, AutoCloseabl
             Player player = mobs.plugin().getServer().getPlayer(entry.getKey());
             Possession possession = entry.getValue();
             ItemStack totem = player == null ? null : player.getInventory().getItem(possession.hand);
-            if (player == null || !isTotem(totem) || tick - possession.lastUse > HOLD_GRACE_TICKS || !step(player, totem, possession)) {
+            // Another totem swapped into the hand is not the one possessing: the possession ends on the original.
+            if (player == null || !holds(totem, possession) || tick - possession.lastUse > HOLD_GRACE_TICKS
+                || !step(player, totem, possession)) {
                 iterator.remove();
                 if (player != null) {
                     release(player, possession);
@@ -291,6 +296,11 @@ public final class TotemOfPossession implements Listener, Runnable, AutoCloseabl
         return true;
     }
 
+    /** Whether {@code totem} is the one doing this possession (bound to its creature). */
+    private boolean holds(ItemStack totem, Possession possession) {
+        return isTotem(totem) && possession.target.equals(boundOf(totem));
+    }
+
     private void flushWear(Player player, ItemStack totem, Possession possession) {
         if (possession.pendingWear <= 0) {
             return;
@@ -303,16 +313,25 @@ public final class TotemOfPossession implements Listener, Runnable, AutoCloseabl
         possession.pendingWear = 0;
     }
 
+    /**
+     * Ends a possession on the totem doing it: in its hand, or wherever it went if another totem was swapped in (the
+     * other one gets neither the wear nor the reset). A totem no longer in the inventory keeps what it had.
+     */
     private void release(Player player, Possession possession) {
-        ItemStack totem = player.getInventory().getItem(possession.hand);
         Entity controlled = mobs.plugin().getServer().getEntity(possession.target);
         if (controlled instanceof LivingEntity living && possession.glowing) {
             living.setGlowing(false);
         }
-        if (!isTotem(totem)) {
+        int slot = slotOf(player, possession);
+        if (slot < 0) {
             return;
         }
-        flushWear(player, totem, possession);
+        ItemStack totem = player.getInventory().getItem(slot);
+        if (totem.getItemMeta() instanceof Damageable damageable && possession.pendingWear > 0) {
+            damageable.setDamage(damageable.getDamage() + possession.pendingWear);
+            totem.setItemMeta(damageable);
+        }
+        possession.pendingWear = 0;
         if (possession.finished) {
             reset(totem);
         }
@@ -321,11 +340,25 @@ public final class TotemOfPossession implements Listener, Runnable, AutoCloseabl
         int limit = meta != null && meta.hasMaxDamage() ? meta.getMaxDamage() : totem.getType().getMaxDurability();
         if (meta != null && limit > 0 && meta.getDamage() >= limit) {
             // Mod {@code releaseUsing}: a worn out totem is gone.
-            player.getInventory().setItem(possession.hand, null);
+            player.getInventory().setItem(slot, null);
             player.getWorld().playSound(player.getLocation(), "entity.item.break", SoundCategory.PLAYERS, 0.8F, 1.0F);
             return;
         }
-        player.getInventory().setItem(possession.hand, totem);
+        player.getInventory().setItem(slot, totem);
+    }
+
+    /** The inventory slot of the possessing totem: its hand first, else any slot holding it; -1 when it is gone. */
+    private int slotOf(Player player, Possession possession) {
+        if (holds(player.getInventory().getItem(possession.hand), possession)) {
+            return possession.hand == EquipmentSlot.OFF_HAND ? 40 : player.getInventory().getHeldItemSlot();
+        }
+        ItemStack[] contents = player.getInventory().getContents();
+        for (int slot = 0; slot < contents.length; slot++) {
+            if (holds(contents[slot], possession)) {
+                return slot;
+            }
+        }
+        return -1;
     }
 
     /** Mod {@code isEntityLookingAt}: within 5 degrees (stretched with the distance) and in sight. */

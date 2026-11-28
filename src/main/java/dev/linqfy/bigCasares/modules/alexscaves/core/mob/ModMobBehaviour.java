@@ -1,6 +1,7 @@
 package dev.linqfy.bigCasares.modules.alexscaves.core.mob;
 
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 
 /**
@@ -14,6 +15,14 @@ public interface ModMobBehaviour {
     }
 
     default void onDamaged(LivingEntity entity, ModMobContext context, EntityDamageEvent event) {
+    }
+
+    /**
+     * Whether the mob would turn a player's or creature's blow away. Asked instead of {@link #onDamaged} when the
+     * event is only a question to the protections, so it must change nothing.
+     */
+    default boolean refusesHit(LivingEntity entity, EntityDamageByEntityEvent hit) {
+        return false;
     }
 
     default void onAttack(LivingEntity entity, ModMobContext context, LivingEntity target) {

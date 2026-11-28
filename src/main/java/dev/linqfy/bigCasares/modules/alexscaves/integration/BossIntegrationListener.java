@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.alexscaves.integration;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import dev.linqfy.bigCasares.modules.alexscaves.config.AlexsCavesSettings.IntegrationSettings;
 import dev.linqfy.bigCasares.modules.alexscaves.core.mob.ModMobService;
 import org.bukkit.NamespacedKey;
@@ -59,6 +60,9 @@ public final class BossIntegrationListener implements Listener {
     /** Runs before the boss's own handler (which sets its health to 1 when it starts dying). */
     @EventHandler(priority = EventPriority.LOWEST)
     public void stashHealth(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (event.getEntity() instanceof LivingEntity boss && bossId(boss).isPresent()) {
             stashedBoss = boss.getUniqueId();
             stashedHealth = boss.getHealth();
@@ -69,6 +73,9 @@ public final class BossIntegrationListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onDamage(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (!(event.getEntity() instanceof LivingEntity boss) || !boss.getUniqueId().equals(stashedBoss)) {
             return;
         }
@@ -91,7 +98,8 @@ public final class BossIntegrationListener implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
+    /** A death another plugin cancelled pays nothing; a paid fight's table is wiped first, so it is paid once. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDeath(EntityDeathEvent event) {
         LivingEntity boss = event.getEntity();
         Optional<String> id = bossId(boss);
@@ -103,8 +111,9 @@ public final class BossIntegrationListener implements Listener {
             || last.getCause() == EntityDamageEvent.DamageCause.VOID)) {
             return;
         }
-        Map<UUID, Double> table = BossFightTracker.decode(
-            boss.getPersistentDataContainer().get(fightKey, PersistentDataType.STRING));
+        PersistentDataContainer data = boss.getPersistentDataContainer();
+        Map<UUID, Double> table = BossFightTracker.decode(data.get(fightKey, PersistentDataType.STRING));
+        data.remove(fightKey);
         AttributeInstance maxHealth = boss.getAttribute(Attribute.MAX_HEALTH);
         double minDamage = (maxHealth == null ? 0.0 : maxHealth.getValue()) * settings.minDamagePercent() / 100.0;
         for (BossFightTracker.Standing standing : BossFightTracker.standings(table, minDamage)) {

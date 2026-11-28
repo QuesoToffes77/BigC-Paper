@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class NukeScheduleTest {
@@ -70,9 +71,20 @@ class NukeScheduleTest {
     }
 
     @Test
-    void chunksAreRequestedOverAboutThreeSecondsAndAtLeastOneATick() {
+    void chunksAreRequestedInAQuarterOfASecondAndAtLeastOneATick() {
         assertEquals(1, NukeSchedule.preloadPerTick(0));
-        assertEquals(1, NukeSchedule.preloadPerTick(60));
-        assertEquals(6, NukeSchedule.preloadPerTick(330));
+        assertEquals(1, NukeSchedule.preloadPerTick(5));
+        assertEquals(66, NukeSchedule.preloadPerTick(330));
+    }
+
+    /** The white lasts its minimum and two more seconds after the last chunk is in, or until the cap. */
+    @Test
+    void theBlastWaitsTwoSecondsAfterEveryChunkIsIn() {
+        assertFalse(NukeSchedule.readyToBlast(500, -1), "chunks still loading");
+        assertFalse(NukeSchedule.readyToBlast(69, 0), "the minimum white");
+        assertTrue(NukeSchedule.readyToBlast(70, 10));
+        assertFalse(NukeSchedule.readyToBlast(100, 61), "loaded late: 2 seconds more");
+        assertTrue(NukeSchedule.readyToBlast(101, 61));
+        assertTrue(NukeSchedule.readyToBlast(NukeSchedule.WHITE_MAX_HOLD_TICKS, -1), "the cap");
     }
 }

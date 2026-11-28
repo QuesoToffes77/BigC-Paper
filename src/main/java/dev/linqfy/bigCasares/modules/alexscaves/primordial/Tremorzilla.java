@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.alexscaves.primordial;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import dev.linqfy.bigCasares.modules.alexscaves.core.damage.ModDamageTypes;
 import dev.linqfy.bigCasares.modules.alexscaves.core.effect.ModEffectType;
 import dev.linqfy.bigCasares.modules.alexscaves.core.mob.MobDrop;
@@ -1041,7 +1042,7 @@ public final class Tremorzilla {
         private static boolean riderCanHarm(Player rider, LivingEntity victim) {
             org.bukkit.damage.DamageSource source = org.bukkit.damage.DamageSource.builder(DamageType.GENERIC)
                 .withCausingEntity(rider).withDirectEntity(rider).build();
-            return new EntityDamageByEntityEvent(rider, victim, EntityDamageEvent.DamageCause.CUSTOM, source, 1.0).callEvent();
+            return new HarmProbeEvent(rider, victim, EntityDamageEvent.DamageCause.CUSTOM, source).ask();
         }
 
         /** Mod {@code canEntityBeHurtByBeam}: nothing solid between the blast and the target's middle. */

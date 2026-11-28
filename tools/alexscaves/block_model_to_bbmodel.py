@@ -1,5 +1,5 @@
 """Genera los .bbmodel de los bloques del mod que el módulo dibuja como modelos de BetterModel: el barril de residuos que
-lanza el Brainiac y los huevos de dinosaurio (un modelo por especie y etapa de eclosión).
+lanza el Brainiac, la bomba nuclear encendida y los huevos de dinosaurio (un modelo por especie y etapa de eclosión).
 
 Uso manual (no corre en el build):
     python -I tools/alexscaves/block_model_to_bbmodel.py <alexscaves-2.0.2.jar> <repo>
@@ -53,7 +53,8 @@ VANILLA_PARENTS = {"minecraft:block/orientable_with_bottom": ORIENTABLE_WITH_BOT
 
 def specs():
     """(model key, block model, glow bone name or None) for everything the module draws."""
-    out = [("alexscaves_waste_drum", "waste_drum")]
+    # The primed Nuclear Bomb is drawn as a model too, so Bedrock players see it (GeyserModelEngine).
+    out = [("alexscaves_waste_drum", "waste_drum"), ("alexscaves_nuclear_bomb", "nuclear_bomb")]
     for kind in ("atlatitan", "grottoceratops", "relicheirus", "tremorsaurus"):
         out += [("alexscaves_%s_egg%s" % (kind, stage), "%s_egg%s" % (kind, stage)) for stage in STAGES]
     # A cluster of 1-4 eggs in the mod; the module tracks one egg per placed item, so the 1-egg model.
@@ -242,8 +243,38 @@ def build(jar, key, block_model):
             "uuid": cb.stable_uuid(key, "texture"), "relative_path": key + ".png",
             "source": "data:image/png;base64," + base64.b64encode(png).decode(),
         }],
-        "animations": [],
+        "animations": bomb_animations(key, root_id),
     }
+
+
+FUSE_TICKS = 280
+
+
+def bomb_animations(key, root_id):
+    """The primed bomb's shake and swell (NuclearBombPose.java, mod NuclearBombRenderer), one keyframe per tick of the
+    fuse, as the "primed" animation of the root bone, which stands at the bottom centre of the block."""
+    if key != "alexscaves_nuclear_bomb":
+        return []
+    keyframes = []
+    for tick in range(FUSE_TICKS + 1):
+        p = min(1.0, tick / FUSE_TICKS)
+        swell = 1.0 + math.sin(p * p * math.pi) * 0.5
+        widen = (1.0 + p * 0.03) * swell
+        shake = math.cos(tick * 3.25) * 1.2 * p * math.pi
+        time = round(tick / 20.0, 4)
+        for channel, values in (("rotation", (0.0, shake, 0.0)), ("scale", (widen, swell - p * 0.3, widen))):
+            keyframes.append({
+                "channel": channel, "time": time, "interpolation": "linear",
+                "uuid": cb.stable_uuid(key, "kf", channel, str(tick)),
+                "data_points": [{axis: "%.4f" % value for axis, value in zip("xyz", values)}],
+            })
+    return [{
+        "uuid": cb.stable_uuid(key, "anim", "primed"), "name": "primed", "loop": "hold", "override": False,
+        "length": FUSE_TICKS / 20.0, "snapping": 20, "selected": False, "anim_time_update": "", "blend_weight": "",
+        "start_delay": "", "loop_delay": "",
+        "animators": {root_id: {"name": "root", "type": "bone", "rotation_global": False,
+                                "quaternion_interpolation": False, "keyframes": keyframes}},
+    }]
 
 
 def main(argv):

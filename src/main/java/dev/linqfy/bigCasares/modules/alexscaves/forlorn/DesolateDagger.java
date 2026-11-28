@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.alexscaves.forlorn;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import dev.linqfy.bigCasares.modules.alexscaves.core.enchant.ModEnchantment;
 import dev.linqfy.bigCasares.modules.alexscaves.core.enchant.ModEnchantments;
 import dev.linqfy.bigCasares.modules.alexscaves.core.mob.ModMobService;
@@ -60,6 +61,9 @@ public final class DesolateDagger implements Listener, Runnable, AutoCloseable {
     /** Mod {@code hurtEnemy}: a landed hit with the dagger in hand. */
     @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
     public void onHit(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (stabbing || !(event.getDamager() instanceof Player player) || event.getCause() != EntityDamageEvent.DamageCause.ENTITY_ATTACK
             || !(event.getEntity() instanceof LivingEntity target) || target.isDead()) {
             return;

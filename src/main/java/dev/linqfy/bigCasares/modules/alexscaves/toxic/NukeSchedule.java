@@ -15,12 +15,17 @@ public final class NukeSchedule {
     public static final int COUNTDOWN_SECONDS = 5;
     /** The screen stays white at least this long (3.5 seconds). */
     public static final int WHITE_HOLD_TICKS = 70;
-    /** ...and never longer than this, whatever the chunks are doing. */
-    public static final int WHITE_MAX_HOLD_TICKS = 200;
+    /**
+     * ...and until every chunk of the crater has loaded, but never longer than this (60 seconds): a server that
+     * cannot load them must not leave everyone blind.
+     */
+    public static final int WHITE_MAX_HOLD_TICKS = 1200;
     /** The white goes away in this many ticks. */
     public static final int WHITE_FADE_TICKS = 20;
-    /** Chunks are requested over about this many ticks. */
-    public static final int PRELOAD_TICKS = 60;
+    /** Chunks are requested over about this many ticks (loaded off the main thread, so they can all go out at once). */
+    public static final int PRELOAD_TICKS = 5;
+    /** Once every chunk is in, the screen stays white this much longer (2 seconds), so nothing is still loading. */
+    public static final int AFTER_LOAD_TICKS = 40;
     /** Bombs numbered A1 to A9, B1 to B9... Z9, then A1 again. */
     private static final int LETTERS = 26;
     private static final int PER_LETTER = 9;
@@ -67,6 +72,23 @@ public final class NukeSchedule {
         }
         double left = 1.0 - Math.max(0, tick) / (double) WHITE_FADE_TICKS;
         return (int) Math.round(255.0 * left * left);
+    }
+
+    /** The chat line of a bomb another blast destroyed: "La bomba nuclear A2 ha sido destruida por la bomba nuclear A1." */
+    public static String destroyedLine(String label, String by) {
+        return "§cLa bomba nuclear " + label + " ha sido destruida por " + by + ".";
+    }
+
+    /**
+     * Whether the blast starts now: the white has held {@link #WHITE_HOLD_TICKS} and every chunk has been in for
+     * {@link #AFTER_LOAD_TICKS} ({@code loadedAt} is the white tick they all were in, -1 while some are not), or the
+     * white reached {@link #WHITE_MAX_HOLD_TICKS} whatever the chunks are doing.
+     */
+    public static boolean readyToBlast(int whiteTicks, int loadedAt) {
+        if (whiteTicks >= WHITE_MAX_HOLD_TICKS) {
+            return true;
+        }
+        return loadedAt >= 0 && whiteTicks >= WHITE_HOLD_TICKS && whiteTicks - loadedAt >= AFTER_LOAD_TICKS;
     }
 
     /** Chunks to request each tick so that all {@code chunks} go out in about {@link #PRELOAD_TICKS}. */

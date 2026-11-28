@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.alexscaves.primordial;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import dev.linqfy.bigCasares.modules.alexscaves.core.effect.ModEffectType;
 import dev.linqfy.bigCasares.modules.alexscaves.core.mob.ModMobService;
 import dev.linqfy.bigCasares.modules.alexscaves.core.mob.ModMobType;
@@ -254,6 +255,9 @@ public final class PrimordialTaming implements Listener, Runnable, AutoCloseable
     /** Primitive club: 80 % chance to stun for 7.5-15 s (mod {@code PrimitiveClubItem.hurtEnemy}). */
     @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
     public void onClub(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (!(event.getDamager() instanceof Player player) || !(event.getEntity() instanceof LivingEntity target)) {
             return;
         }
@@ -305,6 +309,9 @@ public final class PrimordialTaming implements Listener, Runnable, AutoCloseable
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
     public void onOwnerFight(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         Entity damager = event.getDamager() instanceof Projectile projectile && projectile.getShooter() instanceof Entity shooter
             ? shooter : event.getDamager();
         Player owner = damager instanceof Player player ? player : null;

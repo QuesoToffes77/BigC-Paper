@@ -629,6 +629,11 @@ public final class MagneticMobs {
             }
         }
 
+        @Override
+        public boolean refusesHit(LivingEntity entity, EntityDamageByEntityEvent hit) {
+            return true;
+        }
+
         /** Mod {@code hurt}: the winch takes nothing itself; the hit goes to the head, and the winch is dazed. */
         @Override
         public void onDamaged(LivingEntity entity, ModMobContext context, EntityDamageEvent event) {

@@ -2,6 +2,7 @@ package dev.linqfy.bigCasares.modules.alexscaves.core.block;
 
 import com.destroystokyo.paper.event.block.BlockDestroyEvent;
 import dev.linqfy.bigCasares.items.CustomItemRegistry;
+import dev.linqfy.bigCasares.modules.alexscaves.toxic.NuclearBlockExplodeEvent;
 import io.papermc.paper.event.entity.EntityInsideBlockEvent;
 import io.papermc.paper.event.player.PlayerPickBlockEvent;
 import org.bukkit.GameMode;
@@ -372,14 +373,15 @@ public final class NoteBlockListener implements Listener {
     @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
     public void onBlockExplode(BlockExplodeEvent event) {
         if (destroysBlocks(event.getExplosionResult())) {
-            explode(event.blockList());
+            // A nuclear crater wipes our blocks without drops; every other explosion drops all of them.
+            explode(event.blockList(), !(event instanceof NuclearBlockExplodeEvent));
         }
     }
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
     public void onEntityExplode(EntityExplodeEvent event) {
         if (destroysBlocks(event.getExplosionResult())) {
-            explode(event.blockList());
+            explode(event.blockList(), true);
         }
     }
 
@@ -388,7 +390,7 @@ public final class NoteBlockListener implements Listener {
         return result == ExplosionResult.DESTROY || result == ExplosionResult.DESTROY_WITH_DECAY;
     }
 
-    private void explode(List<Block> affected) {
+    private void explode(List<Block> affected, boolean drop) {
         Iterator<Block> iterator = affected.iterator();
         while (iterator.hasNext()) {
             Block block = iterator.next();
@@ -402,8 +404,10 @@ public final class NoteBlockListener implements Listener {
                 });
                 block.setType(Material.AIR, false);
                 removed.accept(block);
-                for (ItemStack drop : blocks.drops(placed.get(), false)) {
-                    block.getWorld().dropItemNaturally(block.getLocation(), drop);
+                if (drop) {
+                    for (ItemStack stack : blocks.drops(placed.get(), false)) {
+                        block.getWorld().dropItemNaturally(block.getLocation(), stack);
+                    }
                 }
             }
         }

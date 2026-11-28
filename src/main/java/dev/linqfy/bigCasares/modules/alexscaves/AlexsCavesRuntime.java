@@ -205,7 +205,8 @@ final class AlexsCavesRuntime {
     static final List<String> EXTRA_MODELS = java.util.stream.Stream.of(
             List.of("alexscaves_gum_worm_segment", "alexscaves_gum_worm_segment_alt",
                 dev.linqfy.bigCasares.modules.alexscaves.toxic.MushroomCloud.MODEL,
-                dev.linqfy.bigCasares.modules.alexscaves.toxic.ThrownWasteDrum.MODEL),
+                dev.linqfy.bigCasares.modules.alexscaves.toxic.ThrownWasteDrum.MODEL,
+                dev.linqfy.bigCasares.modules.alexscaves.toxic.ToxicNuclearBomb.MODEL),
             dev.linqfy.bigCasares.modules.alexscaves.primordial.EggModels.all())
         .flatMap(List::stream).toList();
 

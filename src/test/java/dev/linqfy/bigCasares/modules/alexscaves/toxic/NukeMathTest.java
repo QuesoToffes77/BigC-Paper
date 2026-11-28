@@ -48,7 +48,6 @@ class NukeMathTest {
     void radiationResistantMobsIncludeTheToxicOnes() {
         assertTrue(NukeMath.RESISTS_RADIATION.contains("alexscaves:nucleeper"));
         assertTrue(NukeMath.RESISTS_RADIATION.contains("alexscaves:raycat"));
-        assertEquals(0.025F, NukeMath.dropChance(1.0F), 1e-6);
     }
 
     /** A skipped cube must not hold a single crater block (brute force over the bomb's old size and a Nucleeper). */
@@ -113,5 +112,28 @@ class NukeMathTest {
             }
         }
         assertTrue(chunks.size() > 250 && chunks.size() < 450, "about 330 chunks for a radius of 135: " + chunks.size());
+    }
+
+    /** Like TNT: ordinary blocks go anywhere in the crater, hard ones only where the blast is still strong enough. */
+    @Test
+    void hardBlocksBreakOnlyNearTheCentre() {
+        float stone = 6.0F;
+        float obsidian = 1200.0F;
+        float enderChest = 600.0F;
+        float bedrock = 3_600_000.0F;
+        assertTrue(NukeMath.breaks(stone, 0.99, 0.0F), "stone, even at the edge");
+        assertTrue(NukeMath.breaks(100.0F, 0.95, 0.0F), "water and lava (100) are ordinary: no rings of fluid");
+        assertTrue(NukeMath.breaks(obsidian, 0.0, 0.0F), "obsidian at the centre");
+        assertTrue(NukeMath.breaks(obsidian, 0.2, 0.0F));
+        assertFalse(NukeMath.breaks(obsidian, 0.5, 1.0F), "obsidian halfway out, even with the best roll");
+        assertTrue(NukeMath.breaks(enderChest, 0.4, 0.5F), "less resistant: further out");
+        assertFalse(NukeMath.breaks(enderChest, 0.7, 1.0F));
+        assertFalse(NukeMath.breaks(bedrock, 0.0, 1.0F), "never");
+    }
+
+    @Test
+    void aDestroyedBombIsNamedWithTheOneThatTookIt() {
+        assertEquals("§cLa bomba nuclear F1 ha sido destruida por la bomba nuclear E9.",
+            NukeSchedule.destroyedLine("F1", "la bomba nuclear E9"));
     }
 }

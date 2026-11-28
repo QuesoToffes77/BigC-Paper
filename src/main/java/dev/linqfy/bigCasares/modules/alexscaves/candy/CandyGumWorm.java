@@ -118,6 +118,11 @@ public final class CandyGumWorm {
         }
 
         @Override
+        public boolean refusesHit(LivingEntity entity, org.bukkit.event.entity.EntityDamageByEntityEvent hit) {
+            return hit.getDamager() instanceof Player player && player.equals(rider());
+        }
+
+        @Override
         public void onDamaged(LivingEntity entity, ModMobContext context, EntityDamageEvent event) {
             switch (event.getCause()) {
                 // Mod: immune to being in walls, falling and cramming, and fire immune (EntityType fireImmune).

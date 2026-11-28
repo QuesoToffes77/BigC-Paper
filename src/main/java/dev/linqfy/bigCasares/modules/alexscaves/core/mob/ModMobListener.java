@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.alexscaves.core.mob;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Projectile;
@@ -84,6 +85,13 @@ public final class ModMobListener implements Listener {
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGH)
     public void onDamaged(EntityDamageEvent event) {
+        if (event instanceof HarmProbeEvent question) {
+            if (question.getEntity() instanceof LivingEntity living
+                && mobs.behaviourOf(living).filter(behaviour -> behaviour.refusesHit(living, question)).isPresent()) {
+                question.setCancelled(true);
+            }
+            return;
+        }
         if (event.getEntity() instanceof LivingEntity living) {
             mobs.behaviourOf(living).ifPresent(behaviour -> behaviour.onDamaged(living, mobs, event));
             if (!event.isCancelled()) {
@@ -94,6 +102,9 @@ public final class ModMobListener implements Listener {
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
     public void onAttack(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         Entity damager = event.getDamager();
         if (damager instanceof Projectile projectile && projectile.getShooter() instanceof Entity shooter) {
             damager = shooter;

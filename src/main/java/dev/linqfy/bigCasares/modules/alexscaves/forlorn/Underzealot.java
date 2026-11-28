@@ -219,6 +219,11 @@ final class Underzealot extends ForlornMobs.Base {
     }
 
     @Override
+    public boolean refusesHit(LivingEntity entity, org.bukkit.event.entity.EntityDamageByEntityEvent hit) {
+        return buried;
+    }
+
+    @Override
     public void onDamaged(LivingEntity entity, ModMobContext ctx, EntityDamageEvent event) {
         if (event.getCause() == EntityDamageEvent.DamageCause.SUFFOCATION || buried
             && event.getCause() != EntityDamageEvent.DamageCause.VOID && event.getCause() != EntityDamageEvent.DamageCause.KILL) {

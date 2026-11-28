@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.missions;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import org.bukkit.ChatColor;
 import org.bukkit.GameMode;
@@ -202,6 +203,9 @@ public final class MissionListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDamage(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (event.getDamager() instanceof Player player) {
             module.recordTargetEvent(player, MissionType.HIT_TARGET, targetNames(event.getEntity()));
             module.requestPassiveRevalidation(player);

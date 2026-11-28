@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.alexscaves.abyssal;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import dev.linqfy.bigCasares.modules.alexscaves.core.mob.ModMobContext;
 import dev.linqfy.bigCasares.modules.alexscaves.core.mob.ModMobService;
 import net.kyori.adventure.text.Component;
@@ -59,6 +60,9 @@ public final class DeepOneItems implements Listener, Runnable, AutoCloseable {
     /** Mod {@code DeepOneBaseEntity.hurt}: -5 for a player who hurts a Deep One, -15 when the hit kills it. */
     @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
     public void onHurt(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (!(event.getEntity() instanceof LivingEntity victim) || mobs.typeOf(victim).filter(DeepOnes.ALL::contains).isEmpty()
             || event.getCause() == EntityDamageEvent.DamageCause.THORNS) {
             return;

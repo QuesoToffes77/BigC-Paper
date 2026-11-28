@@ -739,6 +739,11 @@ public final class Atlatitan {
         }
 
         @Override
+        public boolean refusesHit(LivingEntity entity, org.bukkit.event.entity.EntityDamageByEntityEvent hit) {
+            return entity.getPassengers().contains(hit.getDamager());
+        }
+
+        @Override
         public void onDamaged(LivingEntity entity, ModMobContext context, EntityDamageEvent event) {
             this.context = context;
             if (event.getCause() == EntityDamageEvent.DamageCause.SUFFOCATION) {

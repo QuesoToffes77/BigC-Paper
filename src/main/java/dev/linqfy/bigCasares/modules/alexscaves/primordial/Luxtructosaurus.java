@@ -891,6 +891,11 @@ public final class Luxtructosaurus {
         // --- damage ---
 
         @Override
+        public boolean refusesHit(LivingEntity entity, org.bukkit.event.entity.EntityDamageByEntityEvent hit) {
+            return dying && !finishing;
+        }
+
+        @Override
         public void onDamaged(LivingEntity entity, ModMobContext context, EntityDamageEvent event) {
             this.context = context;
             if (finishing) {

@@ -14,7 +14,10 @@ public final class NukeMath {
     public static final float CHARGED_NUCLEEPER_SIZE = 1.75F;
     public static final float BOMB_SIZE = 9.0F;
     /** Mod {@code nuke_max_block_explosion_resistance}. */
-    public static final float MAX_BLOCK_RESISTANCE = 1000.0F;
+    /** Blocks more blast resistant than this (obsidian, reinforced deepslate...) break like under TNT: see {@link #breaks}. */
+    public static final float HARD_BLOCK_RESISTANCE = 100.0F;
+    /** The blast's strength at the centre, against a hard block's resistance; it falls with the square of the distance. */
+    public static final float CENTER_POWER = 3000.0F;
     /** Mod tag {@code resists_radiation}: hurt 25 % by the blast. */
     static final Set<String> RESISTS_RADIATION = Set.of("alexscaves:nucleeper", "alexscaves:radgill",
         "alexscaves:brainiac", "alexscaves:gammaroach", "alexscaves:raycat", "alexscaves:tremorzilla");
@@ -47,6 +50,23 @@ public final class NukeMath {
     }
 
     /** Mod {@code removeChunk}: whether a block is inside the crater. */
+    /**
+     * Whether a crater block of this blast resistance breaks, like a TNT ray: hard blocks only where the blast is still
+     * strong enough, {@link #CENTER_POWER} at the centre falling to nothing at the crater's edge, times a roll of 0.7
+     * to 1.3. Ordinary blocks (up to {@link #HARD_BLOCK_RESISTANCE}) break anywhere in the crater, as before.
+     *
+     * @param distance the block's distance to the centre, in crater radii (0 at the centre, 1 at the edge)
+     * @param roll     0 to 1, uniform
+     */
+    public static boolean breaks(float resistance, double distance, float roll) {
+        // Exactly 100 is water and lava: ordinary, so the crater does not leave rings of fluid.
+        if (resistance <= HARD_BLOCK_RESISTANCE) {
+            return true;
+        }
+        double left = Math.max(0.0, 1.0 - distance);
+        return resistance < CENTER_POWER * left * left * (0.7F + 0.6F * roll);
+    }
+
     public static boolean inCrater(int x, int y, int z, int centerX, int centerY, int centerZ, int radius) {
         float width = (SimplexNoise3D.sample(x, y, z, radius) - 0.5F) * 0.45F + 0.55F;
         double yDist = smin(0.6F - (float) Math.abs(centerY - y) / radius, 0.6F, 0.2F);
@@ -112,11 +132,6 @@ public final class NukeMath {
 
     /** Fire left on the crater floor burns this long, then goes out. */
     public static final int FIRE_TICKS = 100;
-
-    /** Chance that a destroyed block drops as an item. */
-    public static float dropChance(float size) {
-        return 0.025F / Math.min(1.0F, size);
-    }
 
     static float smin(float a, float b, float k) {
         float h = Math.max(k - Math.abs(a - b), 0.0F) / k;

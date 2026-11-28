@@ -35,7 +35,8 @@ class AlexsCavesBedrockModelsTest {
                 models++;
             }
         }
-        assertEquals(68, models, "the 47 mob and part models, the mushroom cloud, the waste drum and the 19 egg models");
+        assertEquals(69, models,
+            "the 47 mob and part models, the mushroom cloud, the waste drum, the primed bomb and the 19 egg models");
     }
 
     @Test

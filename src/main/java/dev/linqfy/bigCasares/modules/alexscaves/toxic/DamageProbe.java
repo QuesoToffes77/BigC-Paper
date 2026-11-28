@@ -1,12 +1,12 @@
 package dev.linqfy.bigCasares.modules.alexscaves.toxic;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import dev.linqfy.bigCasares.modules.alexscaves.forlorn.HarmVerdictCache;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 
 /** Tells whether a hit really reached its victim, so radiation is only applied where protections let damage through. */
@@ -40,7 +40,7 @@ final class DamageProbe {
         }
         return VERDICTS.allowed(source.getUniqueId(), victim.getUniqueId(), victim.getWorld().getGameTime(), () -> {
             DamageSource damage = DamageSource.builder(DamageType.GENERIC).withCausingEntity(source).withDirectEntity(source).build();
-            return new EntityDamageByEntityEvent(source, victim, EntityDamageEvent.DamageCause.ENTITY_ATTACK, damage, 1.0).callEvent();
+            return new HarmProbeEvent(source, victim, EntityDamageEvent.DamageCause.ENTITY_ATTACK, damage).ask();
         });
     }
 }
