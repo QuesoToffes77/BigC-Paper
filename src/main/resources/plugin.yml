@@ -61,6 +61,10 @@ commands:
   mazmorra:
     description: Mazmorras míticas (créditos; los admins dan items, crean mobs y jefes, limpian, ven info y localizan)
     usage: /<command> <creditos|dar <fragmento|invocador> <cultura> [jugador] [cantidad]|mob <id|cultura> [mazmorra]|jefe <cultura>|quitar|info|localizar <cultura>>
+  caichet:
+    description: Cai chet (objetos, viajes entre el desierto, el hotel y el Sueno, y el tren)
+    usage: /<command> <give <objeto> [cantidad]|entidad <sonrisa|666|juancarlos|arana|payaso>|tp|tren [aqui]|hotel|sueno|pozo>
+    permission: bigcasares.caichet.admin
   jeremy:
     description: Manage the Jeremy hunter
     usage: /<command> <status|start [player]|stop|cooldown reset>
@@ -198,6 +202,9 @@ permissions:
   bigcasares.mutango.admin:
     description: Manage Mutango Boss (spawn, phases, ruins, shrine and rewards)
     default: op
+  bigcasares.caichet.admin:
+    description: Manage Cai chet (items, travel between its worlds and the train)
+    default: op
   bigcasares.sift.models.others:
     description: Switch The Sift's block models on or off for another player
   bigcasares.netherita.admin:
@@ -259,6 +266,7 @@ permissions:
       bigcasares.netherita.admin: true
       bigcasares.mutango.admin: true
       bigcasares.mythicdungeons.admin: true
+      bigcasares.caichet.admin: true
       bigcasares.jeremy.start: true
       bigcasares.jeremy.stop: true
       bigcasares.celular.admin: true
