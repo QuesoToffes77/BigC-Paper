@@ -81,6 +81,7 @@ final class OdinController implements BossEncounterController {
     private long tick;
     private boolean stopped;
     private UUID target;
+    private final Set<UUID> gungnirMarked = new HashSet<>();
     private UUID lastTarget;
     private double chargeX;
     private double chargeZ = 1.0;
@@ -197,8 +198,53 @@ final class OdinController implements BossEncounterController {
             case RECOVERING -> recoveringTick();
             case STUNNED -> stunnedTick();
         }
+        if (fight.stage() != OdinFight.Stage.GUARDIANS && fight.stage() != OdinFight.Stage.AWAKENING) {
+            gungnirTick(targets);
+        }
         if (tick % 10L == 0L) {
             hud();
+        }
+    }
+
+    /**
+     * Subirse a un pilar deja al jugador fuera del alcance de la embestida: cada {@link OdinCharge#GUNGNIR_PERIOD}
+     * ticks Odín marca a los subidos (columna de particulas, sonido) y un segundo despues les cae un rayo que los
+     * baja de un golpe. Solo efecto de rayo: no prende fuego ni rompe nada.
+     */
+    private void gungnirTick(List<Player> targets) {
+        if (tick % OdinCharge.GUNGNIR_PERIOD == 0L) {
+            gungnirMarked.clear();
+            for (Player player : targets) {
+                if (OdinCharge.perched(player.getLocation().getY(), origin.getY())) {
+                    gungnirMarked.add(player.getUniqueId());
+                    Location at = player.getLocation();
+                    at.getWorld().playSound(at, Sound.ITEM_TRIDENT_THUNDER, SoundCategory.HOSTILE, 1.0F, 1.4F);
+                    actionBar(player, "§e⚡ Gungnir te apunta: §fbajate de ahí");
+                }
+            }
+        }
+        long sinceMark = tick % OdinCharge.GUNGNIR_PERIOD;
+        if (gungnirMarked.isEmpty()) {
+            return;
+        }
+        for (Player player : targets) {
+            if (!gungnirMarked.contains(player.getUniqueId())) {
+                continue;
+            }
+            Location at = player.getLocation();
+            if (sinceMark < OdinCharge.GUNGNIR_WARNING) {
+                at.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, at.clone().add(0, 1.0, 0), 12, 0.3, 1.2, 0.3, 0.0);
+            } else if (sinceMark == OdinCharge.GUNGNIR_WARNING) {
+                at.getWorld().strikeLightningEffect(at);
+                player.damage(OdinCharge.GUNGNIR_DAMAGE, context.boss());
+                double dx = origin.getX() - at.getX();
+                double dz = origin.getZ() - at.getZ();
+                double length = Math.max(0.001, Math.hypot(dx, dz));
+                player.setVelocity(new Vector(dx / length * 0.6, -0.4, dz / length * 0.6));
+            }
+        }
+        if (sinceMark >= OdinCharge.GUNGNIR_WARNING) {
+            gungnirMarked.clear();
         }
     }
 
@@ -218,7 +264,9 @@ final class OdinController implements BossEncounterController {
                 }
             }
             case WINDUP -> {
-                List<Player> targets = targets();
+                // solo los que estan en el piso: a los subidos a un pilar les toca el rayo de Gungnir
+                List<Player> targets = targets().stream()
+                    .filter(player -> !OdinCharge.perched(player.getLocation().getY(), origin.getY())).toList();
                 if (targets.isEmpty()) {
                     return;
                 }

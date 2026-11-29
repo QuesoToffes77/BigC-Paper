@@ -155,7 +155,13 @@ public final class MythicDungeonsModule implements PluginModule {
         registrations.scheduleRepeating("mythic-bedrock-stand-ins-tick", standIns::tick, 1L, 1L);
         registrations.ownCleanup("mythic-bedrock-stand-ins-entities", standIns::clear);
         registrations.ownCleanup("mythic-boss-entities", ownedSupport::cleanupAll);
-        registerBosses(registrations, ownedSupport, settings, new MythicBossEndings(this::bossEnded));
+        registerBosses(registrations, ownedSupport, settings, new MythicBossEndings(this::bossEnded,
+            MythicAbandonment.DEFAULT_TIMEOUT, bossInstanceId -> scheduler.next("mythic-abandoned-boss", () -> {
+                if (pveBossModule != null && pveBossModule.removeBoss(bossInstanceId)) {
+                    plugin.getLogger().info("[Mazmorras] Un jefe quedo solo "
+                        + MythicAbandonment.DEFAULT_TIMEOUT.toMinutes() + " minutos y se fue; el Invocador vuelve.");
+                }
+            })));
 
         PluginCommand command = plugin.getCommand(COMMAND);
         if (command == null) {

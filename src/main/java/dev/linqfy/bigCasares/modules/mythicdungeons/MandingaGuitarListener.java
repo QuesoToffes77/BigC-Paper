@@ -208,7 +208,8 @@ public final class MandingaGuitarListener implements Listener {
             if (entity instanceof ArmorStand stand && stand.isMarker()) {
                 continue;
             }
-            if (entity instanceof Player player && player.getGameMode() == GameMode.SPECTATOR) {
+            if (!MandingaGuitar.hurts(entity instanceof Player)) {
+                // sin PvP: las notas pasan a traves de los jugadores
                 continue;
             }
             if (living.getBoundingBox().expand(HIT_MARGIN).contains(at.toVector())) {

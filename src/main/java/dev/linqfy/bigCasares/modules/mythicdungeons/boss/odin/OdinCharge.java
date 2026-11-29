@@ -67,6 +67,18 @@ public final class OdinCharge {
         }
     }
 
+    /** Mas alto que esto sobre el piso de la sala, la embestida no llega: Odín le tira un rayo de Gungnir. */
+    public static final double PERCH_HEIGHT = 2.5;
+    /** Cada cuantos ticks busca a los que se subieron a algo, y cuanto avisa antes del rayo. */
+    public static final long GUNGNIR_PERIOD = 60L;
+    public static final long GUNGNIR_WARNING = 20L;
+    public static final double GUNGNIR_DAMAGE = 6.0;
+
+    /** Si un jugador a esa altura esta subido a algo (un pilar, un bloque) fuera del alcance de la embestida. */
+    public static boolean perched(double playerY, double floorY) {
+        return playerY - floorY > PERCH_HEIGHT;
+    }
+
     private OdinCharge() {
     }
 

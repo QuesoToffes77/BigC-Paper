@@ -79,4 +79,10 @@ class MandingaGuitarScaleTest {
         assertTrue(guitar.recipeDefinition().isEmpty(), "only Mandinga gives it");
         assertEquals("mandinga_pact", MandingaGuitar.PACT_KEY.getKey());
     }
+
+    @Test
+    void notesHurtMobsButNeverPlayers() {
+        assertTrue(MandingaGuitar.hurts(false));
+        assertFalse(MandingaGuitar.hurts(true));
+    }
 }

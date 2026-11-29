@@ -157,4 +157,12 @@ class OdinChargeTest {
         assertEquals(b, OdinCharge.pickTarget(List.of(a, b), null, bound -> 1));
         assertThrows(IllegalArgumentException.class, () -> OdinCharge.pickTarget(List.of(), null, bound -> 0));
     }
+
+    @Test
+    void aPlayerOnAPillarIsPerchedAndGetsGungnirInsteadOfTheCharge() {
+        assertFalse(OdinCharge.perched(64.0, 64.0));
+        assertFalse(OdinCharge.perched(66.0, 64.0));
+        assertTrue(OdinCharge.perched(68.0, 64.0));
+        assertTrue(OdinCharge.GUNGNIR_WARNING < OdinCharge.GUNGNIR_PERIOD);
+    }
 }

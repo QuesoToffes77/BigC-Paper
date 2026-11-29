@@ -150,4 +150,9 @@ public final class MandingaGuitar {
             player.setHealth(max.getValue());
         }
     }
+
+    /** Las notas solo lastiman mobs: con una guitarra de 12 de daño por segundo a 36 bloques no hay PvP. */
+    public static boolean hurts(boolean isPlayer) {
+        return !isPlayer;
+    }
 }
