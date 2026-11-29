@@ -14,13 +14,10 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 
 /** Keeps quest progress, used souls and souls owed to offline players in one YAML file. */
@@ -167,24 +164,11 @@ public final class NetheriteQuestStore {
             PendingSoul owed = pending.get(soulDelivery.bossId());
             if (owed == null || owed.amount() < soulDelivery.amount()) throw new IllegalArgumentException("soul receipt without reward");
         }
-        Set<String> claimed = new LinkedHashSet<>();
-        if (section.contains("claimed-souls")) {
-            if (!section.isList("claimed-souls")) throw new IllegalArgumentException("invalid claimed souls");
-            claimed.addAll(section.getStringList("claimed-souls"));
-        } else {
-            // data saved before souls were one-time: count the ones it still proves the player received
-            claimed.addAll(pending.keySet());
-            claimed.addAll(souls.values());
-            active.values().forEach(quest -> claimed.add(quest.soulBoss()));
-        }
-        return new PlayerView(section.getInt("activations"), active, souls, completions, pending, pendingArmor, delivery,
-            activationReceipt, soulDelivery, claimed);
+        return new PlayerView(section.getInt("activations"), active, souls, completions, pending, pendingArmor, delivery, activationReceipt, soulDelivery);
     }
 
     private static void write(ConfigurationSection section, PlayerView view) {
         section.set("activations", view.activations());
-        // written even when empty: a missing key means data from before souls were one-time
-        section.set("claimed-souls", new ArrayList<>(view.claimedSouls()));
         view.active().forEach((piece, quest) -> {
             String path = "active." + piece.id();
             section.set(path + ".started", quest.startedAt());

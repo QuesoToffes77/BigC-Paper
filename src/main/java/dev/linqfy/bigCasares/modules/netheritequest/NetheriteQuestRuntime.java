@@ -221,27 +221,22 @@ final class NetheriteQuestRuntime {
 
     // ---------------------------------------------------------------- souls
 
-    /**
-     * Gives one soul of {@code bossId} to each of the top damage dealers who never earned it, or keeps it until they
-     * log in. A repeated winner's place is not passed on to the next player.
-     */
+    /** Gives one soul of {@code bossId} to each of the top damage dealers, or keeps it until they log in. */
     void awardBossSouls(String bossId, String bossName, List<UUID> topDamagers) {
         if (paused) return;
         Set<UUID> winners = new LinkedHashSet<>(topDamagers);
-        Set<UUID> repeated = new LinkedHashSet<>();
-        winners.stream().limit(3).forEach(playerId -> {
-            if (!book.awardSoulOnce(playerId, bossId, bossName)) repeated.add(playerId);
+        int placement = 0;
+        for (UUID playerId : winners) {
+            if (++placement > 3) {
+                break;
+            }
+            book.addPendingSoul(playerId, bossId, bossName, 1);
             dirty = true;
-        });
+        }
         if (!saveChecked()) return;
         winners.stream().limit(3).forEach(playerId -> {
             Player player = server.getPlayer(playerId);
-            if (player == null || !player.isOnline()) return;
-            if (repeated.contains(playerId)) {
-                player.sendMessage("§7Ya habías conseguido el §5Alma de " + bossName + "§7: se consigue una sola vez.");
-            } else {
-                deliverSouls(player);
-            }
+            if (player != null && player.isOnline()) deliverSouls(player);
         });
     }
 

@@ -5,12 +5,10 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -208,18 +206,7 @@ public final class NetheriteQuestBook {
             state.active.clear();
             state.souls.clear();
             state.completions.clear();
-            // souls still owed stay claimed, so the reset cannot queue a second copy of them
-            state.claimedSouls.retainAll(state.pendingSouls.keySet());
         }
-    }
-
-    /** Owes the player the soul of a defeated boss, unless that boss already gave it to them once. */
-    public boolean awardSoulOnce(UUID playerId, String bossId, String bossName) {
-        if (!state(playerId).claimedSouls.add(Objects.requireNonNull(bossId, "bossId"))) {
-            return false;
-        }
-        addPendingSoul(playerId, bossId, bossName, 1);
-        return true;
     }
 
     public void addPendingSoul(UUID playerId, String bossId, String bossName, int amount) {
@@ -285,7 +272,7 @@ public final class NetheriteQuestBook {
             Collections.unmodifiableMap(new EnumMap<>(state.completions)),
             Collections.unmodifiableMap(new LinkedHashMap<>(state.pendingSouls)),
             Collections.unmodifiableMap(new EnumMap<>(state.pendingArmor)), state.armorDelivery, state.activationReceipt,
-            state.soulDelivery, Collections.unmodifiableSet(new LinkedHashSet<>(state.claimedSouls)));
+            state.soulDelivery);
     }
 
     public Map<UUID, PlayerView> snapshot() {
@@ -306,7 +293,6 @@ public final class NetheriteQuestBook {
         state.armorDelivery = view.armorDelivery();
         state.activationReceipt = view.activationReceipt();
         state.soulDelivery = view.soulDelivery();
-        state.claimedSouls.addAll(view.claimedSouls());
         players.put(playerId, state);
     }
 
@@ -440,17 +426,15 @@ public final class NetheriteQuestBook {
     /**
      * @param souls       boss whose soul each completed piece used
      * @param completions how many times each piece was completed
-     * @param claimedSouls bosses that already gave this player their soul
      */
     public record PlayerView(int activations, Map<ArmorQuestPiece, ActiveQuest> active,
                              Map<ArmorQuestPiece, String> souls, Map<ArmorQuestPiece, Integer> completions,
                              Map<String, PendingSoul> pendingSouls, Map<ArmorQuestPiece, Integer> pendingArmor,
-                             ArmorDelivery armorDelivery, ActivationReceipt activationReceipt, SoulDelivery soulDelivery,
-                             Set<String> claimedSouls) {
+                             ArmorDelivery armorDelivery, ActivationReceipt activationReceipt, SoulDelivery soulDelivery) {
         public PlayerView(int activations, Map<ArmorQuestPiece, ActiveQuest> active,
                           Map<ArmorQuestPiece, String> souls, Map<ArmorQuestPiece, Integer> completions,
                           Map<String, PendingSoul> pendingSouls) {
-            this(activations, active, souls, completions, pendingSouls, Map.of(), null, null, null, Set.of());
+            this(activations, active, souls, completions, pendingSouls, Map.of(), null, null, null);
         }
     }
 
@@ -464,6 +448,5 @@ public final class NetheriteQuestBook {
         private ArmorDelivery armorDelivery;
         private ActivationReceipt activationReceipt;
         private SoulDelivery soulDelivery;
-        private final Set<String> claimedSouls = new LinkedHashSet<>();
     }
 }

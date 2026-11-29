@@ -139,7 +139,7 @@ public final class NetheriteQuestModule implements PluginModule {
         return runtime != null;
     }
 
-    /** Gives a soul of this boss to the three players that dealt it the most damage, once per player and boss. */
+    /** Gives a soul of this boss to the three players that dealt it the most damage. */
     public void awardBossSouls(String bossId, String bossName, Map<UUID, Double> damageByPlayer) {
         if (damageByPlayer != null) {
             awardBossSouls(bossId, bossName, BossSoulRanking.topThree(Map.copyOf(damageByPlayer)));
