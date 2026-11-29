@@ -12,6 +12,7 @@ import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -198,6 +199,21 @@ class EnlilFloodTest {
         EnlilFloodJournal.recover(dir, Set.of(), run, cells);
         assertEquals(1, files().size());
         EnlilFloodJournal.recover(dir, Set.of(), new HashSet<>(), cells);
+        assertTrue(files().isEmpty());
+    }
+
+    @Test
+    void aPluginReloadThatForgetsTheRunStillKeepsJournalsWrittenInThisProcess() throws IOException {
+        UUID boss = UUID.randomUUID();
+        EnlilFloodJournal journal = new EnlilFloodJournal(dir, boss);
+        assertTrue(journal.append(List.of(new EnlilFloodJournal.Cell("dungeon", 3, 64, 3))));
+        // el agua ya se saco en memoria, pero el chunk puede no estar guardado; la recarga olvido "fresh"
+        Instant processStart = Files.getLastModifiedTime(journal.path()).toInstant().minusSeconds(60);
+        EnlilFloodJournal.recover(dir, Set.of(), new HashSet<>(), cells, processStart);
+        assertEquals(1, files().size());
+        // un proceso nuevo (reinicio) que leyo los chunks del disco y los ve secos: se borra
+        Instant laterProcess = Files.getLastModifiedTime(journal.path()).toInstant().plusSeconds(60);
+        EnlilFloodJournal.recover(dir, Set.of(), new HashSet<>(), cells, laterProcess);
         assertTrue(files().isEmpty());
     }
 

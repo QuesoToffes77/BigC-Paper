@@ -8,7 +8,9 @@ import org.bukkit.block.data.BlockData;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -177,7 +179,8 @@ final class EnlilFlood {
 
     static void recoverOrphans(Path folder, Logger logger, EnlilFloodJournal.Cells cells) {
         try {
-            EnlilFloodJournal.Recovery recovery = EnlilFloodJournal.recover(folder, Set.copyOf(LIVE), FRESH, cells);
+            EnlilFloodJournal.Recovery recovery = EnlilFloodJournal.recover(folder, Set.copyOf(LIVE), FRESH, cells,
+                Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime()));
             if (recovery.dried() > 0) {
                 logger.info("[Mazmorras] Enlil: se sacaron " + recovery.dried()
                     + " bloques de agua de una pelea vieja.");

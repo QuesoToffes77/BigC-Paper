@@ -7,6 +7,7 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -146,6 +147,16 @@ final class EnlilFloodJournal {
      * journal and is added to {@code fresh}; one whose world is not loaded is kept as is.
      */
     static Recovery recover(Path dir, Set<UUID> live, Set<Path> fresh, Cells cells) throws IOException {
+        return recover(dir, live, fresh, cells, Instant.MAX);
+    }
+
+    /**
+     * Same, but a journal last written at or after {@code runStart} (this server process) is never deleted: a plugin
+     * reload forgets {@code fresh}, and the air of a flood restored in this process may still be only in memory.
+     * Only a later start (a new process, whose chunks were read from disk) can confirm it.
+     */
+    static Recovery recover(Path dir, Set<UUID> live, Set<Path> fresh, Cells cells, Instant runStart)
+        throws IOException {
         int dried = 0;
         int deleted = 0;
         int kept = 0;
@@ -184,7 +195,8 @@ final class EnlilFloodJournal {
                 }
             }
             dried += removed;
-            if (complete && removed == 0 && !fresh.contains(path)) {
+            if (complete && removed == 0 && !fresh.contains(path)
+                && Files.getLastModifiedTime(path).toInstant().isBefore(runStart)) {
                 Files.deleteIfExists(path);
                 deleted++;
                 continue;

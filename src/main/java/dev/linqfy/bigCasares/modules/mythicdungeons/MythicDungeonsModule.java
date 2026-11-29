@@ -5,6 +5,7 @@ import dev.linqfy.bigCasares.items.CustomItemRegistry;
 import dev.linqfy.bigCasares.module.PluginModule;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
+import dev.linqfy.bigCasares.modules.auth.AuthReadiness;
 import dev.linqfy.bigCasares.modules.model.JavaModelGateway;
 import dev.linqfy.bigCasares.modules.mythicdungeons.boss.BedrockStandIns;
 import dev.linqfy.bigCasares.modules.mythicdungeons.boss.BossSoulBridge;
@@ -138,8 +139,9 @@ public final class MythicDungeonsModule implements PluginModule {
         NamespacedKey summonerRecipe = new NamespacedKey(plugin, SUMMONER_RECIPE);
         MythicDeliveries ownedDeliveries = new MythicDeliveries(plugin.getServer(), new MythicPendingDeliveries(
             new File(plugin.getDataFolder(), MythicPendingDeliveries.FILE).toPath(), plugin.getLogger()),
-            this::catalogItem, plugin.getLogger());
+            this::catalogItem, plugin.getLogger(), player -> AuthReadiness.ready(plugin, player));
         deliveries = ownedDeliveries;
+        registrations.scheduleRepeating("mythic-deliveries-retry", ownedDeliveries::retryOnline, 100L, 100L);
         registrations.registerListener("mythic-deliveries", ownedDeliveries);
         registrations.registerListener("mythic-summoners", new MythicSummoners(customItems, ownedLocator, settings,
             host, summons, plugin.getLogger(), summonerRecipe, ownedDeliveries::escrowSummoner));
