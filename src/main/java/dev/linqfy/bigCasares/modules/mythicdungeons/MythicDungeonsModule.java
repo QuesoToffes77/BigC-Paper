@@ -15,6 +15,7 @@ import dev.linqfy.bigCasares.modules.mythicdungeons.boss.enlil.EnlilEncounter;
 import dev.linqfy.bigCasares.modules.mythicdungeons.boss.pachamama.PachamamaEncounter;
 import dev.linqfy.bigCasares.modules.mythicdungeons.worldgen.MythicWorldgen;
 import dev.linqfy.bigCasares.modules.mythicdungeons.worldgen.thirdparty.ThirdPartySources;
+import dev.linqfy.bigCasares.modules.netheritequest.NetheriteQuestModule;
 import dev.linqfy.bigCasares.modules.pveboss.BossDamageStanding;
 import dev.linqfy.bigCasares.modules.pveboss.PveBossModule;
 import dev.linqfy.bigCasares.platform.ClientPlatformGateway;
@@ -289,8 +290,11 @@ public final class MythicDungeonsModule implements PluginModule {
                     grant.xp(), grant.items()));
             }
         }
-        // el alma del jefe para el podio (sistema de misiones de netherita, si esta version lo trae)
-        new BossSoulBridge(plugin, (message, cause) -> plugin.getLogger().log(Level.WARNING, "[Mazmorras] " + message,
+        // el alma del jefe para el podio (sistema de misiones de netherita, si esta prendido)
+        new BossSoulBridge(() -> {
+            NetheriteQuestModule quests = plugin.getNetheriteQuestModule();
+            return quests == null ? null : quests::awardBossSouls;
+        }, (message, cause) -> plugin.getLogger().log(Level.WARNING, "[Mazmorras] " + message,
             cause)).award(culture.requireBoss().id(), culture.requireBoss().displayName(), standings);
         plugin.getServer().broadcastMessage("§5§l[Mazmorra] §f" + culture.requireBoss().displayName() + " §7cayó en "
             + culture.dungeonName() + "." + (podium.isEmpty() ? "" : " Mejores: " + String.join("§7, ", podium)));

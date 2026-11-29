@@ -18,32 +18,18 @@ class BossSoulBridgeTest {
     private static final UUID THIRD = UUID.fromString("00000000-0000-0000-0000-000000000003");
     private static final UUID FOURTH = UUID.fromString("00000000-0000-0000-0000-000000000004");
 
-    /** Same public shape as the netherite quest module. */
-    public static final class FakeQuests {
+    /** Same shape as the netherite quest module's award method. */
+    static final class FakeQuests implements BossSoulBridge.Souls {
         final List<String> calls = new ArrayList<>();
         boolean fail;
 
+        @Override
         public void awardBossSouls(String bossId, String bossName, List<UUID> topDamagers) {
             if (fail) {
                 throw new IllegalStateException("boom");
             }
             calls.add(bossId + "|" + bossName + "|" + topDamagers);
         }
-    }
-
-    public static final class PluginWithSouls {
-        final FakeQuests quests;
-
-        PluginWithSouls(FakeQuests quests) {
-            this.quests = quests;
-        }
-
-        public FakeQuests getNetheriteQuestModule() {
-            return quests;
-        }
-    }
-
-    public static final class PluginWithoutSouls {
     }
 
     private static List<BossDamageStanding> podium() {
@@ -54,7 +40,7 @@ class BossSoulBridgeTest {
     @Test
     void soulsGoToThePodiumInPlacementOrder() {
         FakeQuests quests = new FakeQuests();
-        BossSoulBridge bridge = new BossSoulBridge(new PluginWithSouls(quests), (message, cause) -> { });
+        BossSoulBridge bridge = new BossSoulBridge(() -> quests, (message, cause) -> { });
 
         assertTrue(bridge.award("myth-zeus", "Zeus", podium()));
 
@@ -70,9 +56,9 @@ class BossSoulBridgeTest {
     }
 
     @Test
-    void aPluginWithoutTheSoulSystemIsANoOp() {
+    void noSoulSystemIsANoOpWithoutFailures() {
         List<String> failures = new ArrayList<>();
-        BossSoulBridge bridge = new BossSoulBridge(new PluginWithoutSouls(), (message, cause) -> failures.add(message));
+        BossSoulBridge bridge = new BossSoulBridge(() -> null, (message, cause) -> failures.add(message));
 
         assertFalse(bridge.award("myth-zeus", "Zeus", podium()));
         assertTrue(failures.isEmpty());
@@ -80,7 +66,7 @@ class BossSoulBridgeTest {
 
     @Test
     void aDisabledSoulModuleIsANoOp() {
-        BossSoulBridge bridge = new BossSoulBridge(new PluginWithSouls(null), (message, cause) -> { });
+        BossSoulBridge bridge = new BossSoulBridge(() -> null, (message, cause) -> { });
 
         assertFalse(bridge.award("myth-zeus", "Zeus", podium()));
     }
@@ -88,7 +74,7 @@ class BossSoulBridgeTest {
     @Test
     void nobodyOnThePodiumMeansNoCall() {
         FakeQuests quests = new FakeQuests();
-        BossSoulBridge bridge = new BossSoulBridge(new PluginWithSouls(quests), (message, cause) -> { });
+        BossSoulBridge bridge = new BossSoulBridge(() -> quests, (message, cause) -> { });
 
         assertFalse(bridge.award("myth-zeus", "Zeus", List.of()));
         assertTrue(quests.calls.isEmpty());
@@ -99,7 +85,7 @@ class BossSoulBridgeTest {
         FakeQuests quests = new FakeQuests();
         quests.fail = true;
         List<String> failures = new ArrayList<>();
-        BossSoulBridge bridge = new BossSoulBridge(new PluginWithSouls(quests),
+        BossSoulBridge bridge = new BossSoulBridge(() -> quests,
             (message, cause) -> failures.add(message + ": " + cause.getMessage()));
 
         assertFalse(bridge.award("myth-zeus", "Zeus", podium()));
