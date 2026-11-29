@@ -238,7 +238,7 @@ public record ToffyEventSettings(
             config.getBoolean(PREFIX + "arena-dimension", true),
             config.getString(PREFIX + "fallback-arena-world", ""),
             reader.between("arena-y", 100, 0, 250),
-            reader.between("lobby-seconds", 30, 5, 600),
+            reader.raisedToMinimum("lobby-seconds", 30, 5, 600),
             reader.seconds("lobby-countdown-seconds", List.of(20, 10), 5, 600),
             lifesteal, koth, tntTag, spleef, arena, bars, sounds, commands, tournaments, reader.warnings);
     }
@@ -281,6 +281,20 @@ public record ToffyEventSettings(
 
         int atLeast(String path, int fallback, int minimum) {
             return between(path, fallback, minimum, Integer.MAX_VALUE);
+        }
+
+        /**
+         * Like {@link #between}, except that a value below the minimum is raised to it. That is the right repair for a
+         * lobby that is too short to show its countdown: the default would silently make it much longer.
+         */
+        int raisedToMinimum(String path, int fallback, int minimum, int maximum) {
+            int value = config.getInt(PREFIX + path, fallback);
+            if (value < minimum) {
+                warnings.add(path + " must be between " + minimum + " and " + maximum + "; raised to " + minimum
+                    + " (was " + value + ")");
+                return minimum;
+            }
+            return between(path, fallback, minimum, maximum);
         }
 
         int between(String path, int fallback, int minimum, int maximum) {

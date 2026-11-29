@@ -74,6 +74,8 @@ public final class ToffyModule implements PluginModule {
     private final Predicate<UUID> endHuntDeath;
     private volatile ToffyEvents events;
     private volatile ToffyEventSettings.Tournaments tournamentTimes;
+    // Set while torneos.yml could not be read (it was quarantined or stays unreadable): the tournaments are read-only.
+    private volatile String tournamentsNotice;
     private RuntimeRegistrationScope compatibilityScope;
 
     public ToffyModule(BigCasares plugin) {
@@ -126,11 +128,12 @@ public final class ToffyModule implements PluginModule {
                 plugin.saveResource(name, false);
             }
         }
+        // reload() logs each error once; the line below only says which configuration the module runs on instead.
         ToffyConfigLoadResult loaded = reload();
         if (!loaded.valid() && lastValidSettings != null) {
             install(lastValidSettings);
-            plugin.getLogger().severe(LOG_PREFIX + CONFIG_FILE + " / " + VALUES_FILE
-                + " have errors; keeping the configuration that was working before the reload.");
+            plugin.getLogger().severe(LOG_PREFIX + "Running on the configuration that worked before the reload"
+                + " until the errors are fixed.");
         } else if (!loaded.valid()) {
             ToffyConfigLoadResult defaults = loadBundled();
             if (!defaults.valid()) {
@@ -138,8 +141,8 @@ public final class ToffyModule implements PluginModule {
                     + String.join("; ", defaults.errors()));
             }
             install(defaults.settings());
-            plugin.getLogger().severe(LOG_PREFIX + CONFIG_FILE + " / " + VALUES_FILE
-                + " have errors; using the bundled defaults until they are fixed and reloaded.");
+            plugin.getLogger().severe(LOG_PREFIX + "Running on the bundled defaults until the errors are fixed"
+                + " and reloaded.");
         }
 
         reloadMessages();
@@ -163,6 +166,11 @@ public final class ToffyModule implements PluginModule {
         }
         ToffyAnotarCommand anotar = new ToffyAnotarCommand(this);
         registrations.bindCommand("toffy-anotar-command", anotarCommand, anotar, anotar);
+        // The timings come from toffy_eventos.yml, so that file is read first: the schedules restored from torneos.yml
+        // are checked with the configured windows, not with the defaults.
+        prepareEventsFile();
+        ToffyEventSettings eventSettings = readEventSettings().orElseGet(this::bundledEventSettings);
+        tournamentTimes = eventSettings.tournaments();
         tournaments = loadTournaments();
         registrations.registerListener("toffy-tournament-listener", new ToffyTournamentListener(this));
         PluginCommand eventoCommand = plugin.getCommand("evento");
@@ -188,9 +196,6 @@ public final class ToffyModule implements PluginModule {
         long interval = requireService().settings().memory().checkIntervalTicks();
         registrations.scheduleRepeating("toffy-memory-check", this::checkOnlinePlayers, interval, interval);
         // Staff events (Lifesteal, KOTH, TNT Tag, Spleef) run on tournaments; they are enabled with this module.
-        prepareEventsFile();
-        ToffyEventSettings eventSettings = readEventSettings().orElseGet(this::bundledEventSettings);
-        applyTournamentTimes(eventSettings.tournaments());
         ToffyEvents created = new ToffyEvents(plugin, dimensions, pvpBaseline, endHuntDeath, this::eventText,
             eventRosters());
         registrations.ownCleanup("toffy-events-state", () -> events = null);
@@ -278,17 +283,6 @@ public final class ToffyModule implements PluginModule {
     }
 
     /**
-     * What {@code playerId} is remembered to own right now, read from its file if the player is not being checked.
-     * Forgotten items are left out; empty while {@code memory.enabled} is false. Works for offline players.
-     * Main thread only.
-     */
-    public ToffyMemory rememberedEquipment(UUID playerId) {
-        requireService();
-        ToffyMemoryTracker activeTracker = tracker;
-        return activeTracker == null ? ToffyMemory.empty() : activeTracker.peek(playerId);
-    }
-
-    /**
      * Chat text for {@code caseKey} (see {@code toffy_mensajes.yml}) with colors and placeholders applied: the
      * override of {@code tournament} (may be null), then the file, then the built-in default. {@code null} when the
      * text is empty, which means "send nothing". Placeholders are {jugador}, {torneo}, {cantidad}, {x}, {y}, {z},
@@ -363,6 +357,11 @@ public final class ToffyModule implements PluginModule {
         } else if (service != null) {
             plugin.getLogger().severe(LOG_PREFIX + "Keeping the previous configuration.");
         }
+        // A quarantined file is no longer at its name, so it is only retried once the admin has put a file back there;
+        // loading the missing name would hand out an empty, writable list.
+        if (tournamentsNotice != null && Files.exists(dataPath(TOURNAMENTS_FILE))) {
+            tournaments = loadTournaments();
+        }
         return result;
     }
 
@@ -406,9 +405,21 @@ public final class ToffyModule implements PluginModule {
         tournamentTimes = times;
         ToffyTournamentService current = tournaments;
         if (current != null) {
-            current.useTimings(times.teleportWarningMinutes(), times.eventWarningMinutes(),
-                times.lostAfterMinutes() * 60_000L);
+            current.useTimings(timingsOf(times));
         }
+    }
+
+    private static ToffyTournamentService.Timings timingsOf(ToffyEventSettings.Tournaments times) {
+        return new ToffyTournamentService.Timings(times.teleportWarningMinutes(), times.eventWarningMinutes(),
+            times.lostAfterMinutes() * 60_000L, times.zoneId());
+    }
+
+    /**
+     * Why the tournaments are read-only (torneos.yml was quarantined or stays unreadable), or null when they are writable.
+     * Tournament commands show it to the admins.
+     */
+    String tournamentsNotice() {
+        return tournamentsNotice;
     }
 
     /**
@@ -551,12 +562,15 @@ public final class ToffyModule implements PluginModule {
         int skipped = 0;
         for (UUID id : List.copyOf(ids)) {
             Player online = server().getPlayer(id);
-            if (online != null && !fitsTournament(tournament, target, online)) {
-                skipped++;
+            if (online != null) {
+                // The real level is read once: the range check and the message both use the same value.
                 double level = realLevel(online);
-                send(online, ToffyMessages.NIVEL_FUERA_DE_RANGO, tournament.key(),
-                    rangeTexts(tournament, target, online, level));
-                continue;
+                if (!fitsTournament(tournament, target, level)) {
+                    skipped++;
+                    send(online, ToffyMessages.NIVEL_FUERA_DE_RANGO, tournament.key(),
+                        rangeTexts(tournament, target, online, level));
+                    continue;
+                }
             }
             players.add(id);
         }
@@ -569,9 +583,8 @@ public final class ToffyModule implements PluginModule {
         return Optional.of(new ToffyEvents.Roster(name, players, target == null ? null : target.key()));
     }
 
-    /** Whether the online player is inside the level range of the tournament and, when given, of the group. */
-    private boolean fitsTournament(ToffyTournament tournament, ToffyGroup group, Player player) {
-        double level = realLevel(player);
+    /** Whether the level is inside the level range of the tournament and, when given, of the group. */
+    private static boolean fitsTournament(ToffyTournament tournament, ToffyGroup group, double level) {
         return tournament.allowsLevel(level) && (group == null || group.allowsLevel(level));
     }
 
@@ -620,24 +633,46 @@ public final class ToffyModule implements PluginModule {
     }
 
     private ToffyTournamentService loadTournaments() {
+        ToffyTournamentService.Timings timings = timingsOf(tournamentTimes());
         YamlToffyTournamentStorage storage = new YamlToffyTournamentStorage(dataPath(TOURNAMENTS_FILE));
         try {
-            return ToffyTournamentService.load(storage,
-            message -> plugin.getLogger().warning(LOG_PREFIX + message));
+            ToffyTournamentService loaded = ToffyTournamentService.load(storage,
+                message -> plugin.getLogger().warning(LOG_PREFIX + message), timings);
+            tournamentsNotice = null;
+            return loaded;
+        } catch (YamlToffyTournamentStorage.Quarantined quarantined) {
+            String kept = quarantined.kept().getFileName().toString();
+            plugin.getLogger().severe(LOG_PREFIX + "torneos.yml could not be read and was kept as " + kept
+                + ". Tournaments stay read-only until it is fixed and /toffy reload runs.");
+            return readOnlyTournaments("torneos.yml estaba roto y se guardo como " + kept
+                + "; arreglalo y usa /toffy reload");
         } catch (IOException broken) {
             if (Files.exists(dataPath(TOURNAMENTS_FILE))) {
                 plugin.getLogger().severe(LOG_PREFIX + "Could not read or move aside the tournaments file: "
                     + broken.getMessage() + ". Tournaments stay read-only until it is fixed and /toffy reload runs.");
-                return new ToffyTournamentService(new ReadOnlyTournamentStorage(), List.of());
+                return readOnlyTournaments("torneos.yml no se pudo leer; arreglalo y usa /toffy reload");
             }
             plugin.getLogger().severe(LOG_PREFIX + "Could not read the tournaments: " + broken.getMessage()
                 + ". Starting without tournaments.");
+            tournamentsNotice = null;
             return new ToffyTournamentService(storage, List.of());
         }
     }
 
-    /** Used when torneos.yml is unreadable and could not be moved aside: refuses every write so it is never overwritten. */
+    /** Tournaments that refuse every change, with {@code notice} told to the admins who run a tournament command. */
+    private ToffyTournamentService readOnlyTournaments(String notice) {
+        tournamentsNotice = notice;
+        return new ToffyTournamentService(new ReadOnlyTournamentStorage(notice), List.of());
+    }
+
+    /** Used when torneos.yml cannot be saved safely: refuses every write, so the file is never overwritten. */
     private static final class ReadOnlyTournamentStorage implements ToffyTournamentStorage {
+        private final String reason;
+
+        ReadOnlyTournamentStorage(String reason) {
+            this.reason = reason;
+        }
+
         @Override
         public List<ToffyTournament> load() {
             return List.of();
@@ -645,7 +680,7 @@ public final class ToffyModule implements PluginModule {
 
         @Override
         public void save(Collection<ToffyTournament> tournaments) throws IOException {
-            throw new IOException("torneos.yml no se pudo leer; arreglalo y usa /toffy reload");
+            throw new IOException(reason);
         }
     }
 
@@ -712,7 +747,7 @@ public final class ToffyModule implements PluginModule {
             }
             ToffyGroup group = tournament.groupOf(id).flatMap(tournament::group).orElse(null);
             double level = realLevel(player);
-            if (!fitsTournament(tournament, group, player)) {
+            if (!fitsTournament(tournament, group, level)) {
                 outOfRange++;
                 send(player, ToffyMessages.NIVEL_FUERA_DE_RANGO, tournament.key(),
                     rangeTexts(tournament, group, player, level));
@@ -763,7 +798,7 @@ public final class ToffyModule implements PluginModule {
         List<Player> eligible = new ArrayList<>();
         for (UUID id : tournament.participants().keySet()) {
             Player player = server().getPlayer(id);
-            if (player != null && fitsTournament(tournament, null, player)) {
+            if (player != null && fitsTournament(tournament, null, realLevel(player))) {
                 eligible.add(player);
             }
         }

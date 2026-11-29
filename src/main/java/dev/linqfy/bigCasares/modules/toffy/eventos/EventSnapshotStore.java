@@ -9,6 +9,7 @@ import org.bukkit.potion.PotionEffect;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -19,6 +20,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Pending arena-event snapshots in {@code data/toffy-complementaries/eventos/snapshots.yml}. Every change
@@ -28,12 +31,21 @@ import java.util.UUID;
 public final class EventSnapshotStore {
 
     private final Path file;
+    private final Logger logger;
     private final Map<UUID, EventPlayerSnapshot> snapshots = new LinkedHashMap<>();
 
-    public EventSnapshotStore(Path file) {
+    /**
+     * @param logger receives the problems found while loading (entries that could not be read, invalid revisions)
+     */
+    public EventSnapshotStore(Path file, Logger logger) {
         this.file = file;
+        this.logger = logger;
     }
 
+    /**
+     * Loads the snapshots. An entry that cannot be read is skipped, but the file is copied aside first and the skipped
+     * entries are logged: the next save rewrites the file, and without the copy their inventories would be gone.
+     */
     public synchronized void load() throws IOException {
         snapshots.clear();
         if (!Files.exists(file)) {
@@ -49,18 +61,39 @@ public final class EventSnapshotStore {
         if (players == null) {
             return;
         }
+        List<String> skipped = new ArrayList<>();
         for (String key : players.getKeys(false)) {
             ConfigurationSection section = players.getConfigurationSection(key);
             UUID playerId;
             try {
                 playerId = UUID.fromString(key);
             } catch (IllegalArgumentException invalid) {
+                skipped.add(key + " (la clave no es un UUID)");
                 continue;
             }
-            if (section != null) {
-                snapshots.put(playerId, read(playerId, section));
+            if (section == null) {
+                skipped.add(key + " (no tiene datos)");
+                continue;
             }
+            snapshots.put(playerId, read(playerId, section, key, skipped));
         }
+        if (!skipped.isEmpty()) {
+            Path copy = keepCopy();
+            logger.log(Level.SEVERE, "[Eventos] " + file.getFileName() + " tiene entradas que no se pudieron leer: "
+                + String.join(", ", skipped) + ". Copia de seguridad: " + copy
+                + ". Los demas inventarios se cargaron; revisa la copia a mano.");
+        }
+    }
+
+    /** Copies the file to {@code snapshots.yml.broken-<millis>}; the original stays until the next save replaces it. */
+    private Path keepCopy() throws IOException {
+        String base = file.getFileName() + ".broken-" + System.currentTimeMillis();
+        Path target = file.resolveSibling(base);
+        for (int attempt = 1; Files.exists(target); attempt++) {
+            target = file.resolveSibling(base + "-" + attempt);
+        }
+        Files.copy(file, target);
+        return target;
     }
 
     public synchronized Optional<EventPlayerSnapshot> find(UUID playerId) {
@@ -108,12 +141,25 @@ public final class EventSnapshotStore {
             write(yaml.createSection("players." + snapshot.playerId()), snapshot);
         }
         Files.createDirectories(file.getParent());
+        replaceFile(file, yaml.saveToString());
+    }
+
+    /**
+     * Writes {@code content} to a temporary file, forces it to disk and moves it over {@code file}. The move is atomic
+     * when the file system supports it, so a crash leaves the old file or the new one, never a part of either. Also used
+     * by the owed store.
+     */
+    static void replaceFile(Path file, String content) throws IOException {
         Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
-        Files.writeString(temporary, yaml.saveToString());
+        Files.writeString(temporary, content, StandardCharsets.UTF_8);
         try (FileChannel channel = FileChannel.open(temporary, StandardOpenOption.WRITE)) {
             channel.force(true);
         }
-        Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        try {
+            Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException unsupported) {
+            Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
     private static void write(ConfigurationSection section, EventPlayerSnapshot snapshot) {
@@ -142,20 +188,28 @@ public final class EventSnapshotStore {
         section.set("effects", new ArrayList<>(snapshot.effects()));
     }
 
-    private static EventPlayerSnapshot read(UUID playerId, ConfigurationSection section) {
+    private EventPlayerSnapshot read(UUID playerId, ConfigurationSection section, String key, List<String> skipped) {
         ItemStack[] contents = new ItemStack[Math.max(0, section.getInt("size", 0))];
         ConfigurationSection items = section.getConfigurationSection("items");
         if (items != null) {
-            for (String key : items.getKeys(false)) {
+            for (String slotKey : items.getKeys(false)) {
                 int slot;
                 try {
-                    slot = Integer.parseInt(key);
+                    slot = Integer.parseInt(slotKey);
                 } catch (NumberFormatException invalid) {
+                    skipped.add(key + ".items." + slotKey + " (el slot no es un numero)");
                     continue;
                 }
-                if (slot >= 0 && slot < contents.length) {
-                    contents[slot] = items.getItemStack(key);
+                if (slot < 0 || slot >= contents.length) {
+                    skipped.add(key + ".items." + slotKey + " (fuera del inventario)");
+                    continue;
                 }
+                ItemStack item = items.getItemStack(slotKey);
+                if (item == null) {
+                    skipped.add(key + ".items." + slotKey + " (el item no se pudo leer)");
+                    continue;
+                }
+                contents[slot] = item;
             }
         }
         List<PotionEffect> effects = new ArrayList<>();
@@ -164,11 +218,18 @@ public final class EventSnapshotStore {
                 effects.add(effect);
             }
         }
-        String storedRevision = section.getString("revision");
         // "staff-events:" is kept as the seed: changing it would give saved snapshots new revisions.
-        UUID revision = storedRevision == null
-            ? UUID.nameUUIDFromBytes(("staff-events:" + playerId).getBytes(StandardCharsets.UTF_8))
-            : UUID.fromString(storedRevision);
+        UUID revision = UUID.nameUUIDFromBytes(("staff-events:" + playerId).getBytes(StandardCharsets.UTF_8));
+        String storedRevision = section.getString("revision");
+        if (storedRevision != null) {
+            try {
+                revision = UUID.fromString(storedRevision);
+            } catch (IllegalArgumentException notUuid) {
+                // Treated as missing: the seeded revision is used, so the snapshot is still restored.
+                logger.warning("[Eventos] " + file.getFileName() + ": la revision de " + playerId + " ('"
+                    + storedRevision + "') no es un UUID; se usa la revision por defecto.");
+            }
+        }
         return new EventPlayerSnapshot(
             playerId,
             revision,

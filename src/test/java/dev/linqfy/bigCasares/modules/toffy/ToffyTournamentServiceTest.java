@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -188,5 +189,50 @@ class ToffyTournamentServiceTest {
 
         storage.failing = true;
         assertThrows(UncheckedIOException.class, () -> service.open("copa"));
+    }
+
+    private static final long NOW = 1_900_000_000_000L;
+    private static final long MINUTE = 60_000L;
+    private static final ToffyTournamentService.Timings CONFIGURED =
+        new ToffyTournamentService.Timings(List.of(15, 5, 1), List.of(15, 5, 1), 30 * MINUTE, ZoneId.of("UTC"));
+
+    private static ToffyTournament scheduledCopa(long at) {
+        ToffyTournament copa = new ToffyTournament("copa", "Copa");
+        copa.addPlace(SPAWN);
+        copa.setScheduledAt(at);
+        return copa;
+    }
+
+    @Test
+    void theConfiguredWindowAppliesWhenSchedulesAreRestoredAtStartup() {
+        long tenMinutesLate = NOW - 10 * MINUTE;
+
+        ToffyTournamentService loaded = new ToffyTournamentService(new FakeStorage(),
+            List.of(scheduledCopa(tenMinutesLate)), () -> NOW, message -> { }, CONFIGURED);
+
+        ToffyTournament copa = loaded.find("copa").orElseThrow();
+        assertEquals(Long.valueOf(tenMinutesLate), copa.scheduledAt());
+        assertTrue(copa.isAnnounced(15));
+        assertTrue(copa.isAnnounced(5));
+        assertTrue(copa.isAnnounced(1));
+
+        // The bundled 5-minute window drops the same schedule: the configured window must be in place before the restore.
+        List<String> logs = new ArrayList<>();
+        ToffyTournamentService withDefaults = new ToffyTournamentService(new FakeStorage(),
+            List.of(scheduledCopa(tenMinutesLate)), () -> NOW, logs::add);
+        assertEquals(null, withDefaults.find("copa").orElseThrow().scheduledAt());
+        assertEquals(1, logs.size());
+    }
+
+    @Test
+    void theWarningsThatAlreadyPassedAreMarkedSentAndTheLaterOneStillComes() {
+        ToffyTournamentService loaded = new ToffyTournamentService(new FakeStorage(),
+            List.of(scheduledCopa(NOW + 3 * MINUTE)), () -> NOW, message -> { }, CONFIGURED);
+
+        ToffyTournament copa = loaded.find("copa").orElseThrow();
+        assertTrue(copa.isAnnounced(15));
+        assertTrue(copa.isAnnounced(5));
+        assertFalse(copa.isAnnounced(1));
+        assertEquals(List.of(new ToffyTournamentService.Warning("copa", 1)), loaded.dueWarnings(NOW + 2 * MINUTE));
     }
 }

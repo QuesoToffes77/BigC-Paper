@@ -40,8 +40,21 @@ final class YamlToffyTournamentStorage implements ToffyTournamentStorage {
         try {
             return parse();
         } catch (IOException broken) {
-            Path kept = quarantine();
-            throw new IOException(broken.getMessage() + " (kept as " + kept.getFileName() + ")", broken);
+            throw new Quarantined(broken, quarantine());
+        }
+    }
+
+    /** The file could not be read and was moved to {@link #kept()}; the caller must not overwrite it. */
+    static final class Quarantined extends IOException {
+        private final Path kept;
+
+        Quarantined(IOException cause, Path kept) {
+            super(cause.getMessage() + " (kept as " + kept.getFileName() + ")", cause);
+            this.kept = kept;
+        }
+
+        Path kept() {
+            return kept;
         }
     }
 

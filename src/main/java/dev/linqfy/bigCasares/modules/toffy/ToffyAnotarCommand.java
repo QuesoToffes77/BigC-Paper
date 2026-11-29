@@ -206,7 +206,9 @@ final class ToffyAnotarCommand implements CommandExecutor, TabCompleter {
         Map<String, String> placeholders = Map.of(
             "jugador", player.getName(),
             "torneo", tournament.map(ToffyTournament::displayName).orElse(name),
-            "cantidad", String.valueOf(tournament.map(found -> found.participants().size()).orElse(0)));
+            "cantidad", String.valueOf(tournament.map(found -> found.participants().size()).orElse(0)),
+            // A plain sign-up has no group, so {grupo} renders empty instead of staying as a raw placeholder.
+            "grupo", "");
         switch (result) {
             case REGISTERED, REGISTERED_CLOSED -> {
                 module.send(player, ToffyMessages.ANOTADO, key, placeholders);

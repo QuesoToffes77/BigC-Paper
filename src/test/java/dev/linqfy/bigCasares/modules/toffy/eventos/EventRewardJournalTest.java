@@ -22,10 +22,10 @@ class EventRewardJournalTest {
     void blockedWinnerEvidenceSurvivesANewJournalInstance() throws Exception {
         EventRewardJournal.Pending entry = entry();
         EventRewardJournal journal = new EventRewardJournal(temporary.resolve("pending"));
-        Path file = journal.record(entry);
+        Path file = journal.record(entry, STATUS, REASON);
         EventRewardJournal reloaded = new EventRewardJournal(temporary.resolve("pending"));
         assertTrue(reloaded.hasPending());
-        assertEquals(file, reloaded.record(entry));
+        assertEquals(file, reloaded.record(entry, STATUS, REASON));
         YamlConfiguration stored = YamlConfiguration.loadConfiguration(file.toFile());
         assertEquals("manual-review", stored.getString("status"));
         assertEquals(entry.eventId().toString(), stored.getString("event-id"));
@@ -40,22 +40,41 @@ class EventRewardJournalTest {
     void conflictingEvidenceIsNotOverwritten() throws Exception {
         EventRewardJournal.Pending original = entry();
         EventRewardJournal journal = new EventRewardJournal(temporary.resolve("pending"));
-        Path file = journal.record(original);
+        Path file = journal.record(original, STATUS, REASON);
         String saved = Files.readString(file);
         EventRewardJournal.Pending conflict = new EventRewardJournal.Pending(original.eventId(), original.playerId(),
             original.playerName(), original.type(), original.time(),
             new ToffyEventSettings.Rewards(List.of("minecraft:stone:1"), List.of()));
-        assertThrows(IOException.class, () -> journal.record(conflict));
+        assertThrows(IOException.class, () -> journal.record(conflict, STATUS, REASON));
         assertEquals(saved, Files.readString(file));
+    }
+
+    @Test
+    void aDeliveredPrizeReplacesTheQueuedEvidenceWithTheDeliveryStatus() throws Exception {
+        EventRewardJournal.Pending entry = entry();
+        EventRewardJournal journal = new EventRewardJournal(temporary.resolve("pending"));
+        Path file = journal.record(entry, EventRewardJournal.AUTO_OWED, "queued-for-join");
+
+        assertEquals(file, journal.markDelivered(entry));
+
+        YamlConfiguration stored = YamlConfiguration.loadConfiguration(file.toFile());
+        assertEquals(EventRewardJournal.DELIVERED, stored.getString("status"));
+        assertEquals("paid-on-join", stored.getString("reason"));
+        assertTrue(stored.contains("delivered-at"));
+        assertEquals(entry.eventId().toString(), stored.getString("event-id"));
+        assertEquals(entry.rewards().items(), stored.getStringList("rewards.items"));
     }
 
     @Test
     void storageFailureDoesNotPretendTheEvidenceWasRecorded() throws Exception {
         Path file = temporary.resolve("not-a-directory");
         Files.writeString(file, "occupied");
-        assertThrows(IOException.class, () -> new EventRewardJournal(file).record(entry()));
+        assertThrows(IOException.class, () -> new EventRewardJournal(file).record(entry(), STATUS, REASON));
         assertTrue(Files.isRegularFile(file));
     }
+
+    private static final String STATUS = EventRewardJournal.MANUAL_REVIEW;
+    private static final String REASON = "inventory-restoration-unconfirmed";
 
     private static EventRewardJournal.Pending entry() {
         return new EventRewardJournal.Pending(UUID.randomUUID(), UUID.randomUUID(), "Jugador", ToffyEventType.KOTH,

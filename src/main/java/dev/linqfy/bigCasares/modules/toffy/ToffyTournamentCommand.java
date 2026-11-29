@@ -60,6 +60,11 @@ final class ToffyTournamentCommand {
             sender.sendMessage("§cToffy Complementaries no esta disponible.");
             return;
         }
+        String notice = module.tournamentsNotice();
+        if (notice != null) {
+            // The tournaments are read-only until the file is fixed: every tournament command says why.
+            sender.sendMessage("§c" + notice);
+        }
         guarded(sender, args, () -> {
             if (args[0].equalsIgnoreCase("tp")) {
                 teleport(sender, tournaments, args);
@@ -442,9 +447,15 @@ final class ToffyTournamentCommand {
         }
         ToffyTournament tournament = tournaments.find(args[2]).orElseThrow();
         Map<String, String> placeholders = placeholders(tournament, null);
-        String announcement = args.length > 3
-            ? ToffyMessages.format(String.join(" ", Arrays.copyOfRange(args, 3, args.length)), placeholders)
-            : module.message(ToffyMessages.CIERRE, tournament.key(), placeholders);
+        String announcement;
+        if (args.length == 4 && args[3].equals("-")) {
+            // "-" closes without the broadcast, the same as "-" does for /toffy torneo mensaje.
+            announcement = null;
+        } else if (args.length > 3) {
+            announcement = ToffyMessages.format(String.join(" ", Arrays.copyOfRange(args, 3, args.length)), placeholders);
+        } else {
+            announcement = module.message(ToffyMessages.CIERRE, tournament.key(), placeholders);
+        }
         sender.sendMessage(PREFIX + "§aInscripciones del torneo §e" + tournament.displayName() + "§a cerradas.");
         if (announcement != null) {
             module.server().broadcastMessage(announcement);

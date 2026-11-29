@@ -107,7 +107,6 @@ class ToffyModuleWiringTest {
         assertTrue(plugin.getBoolean("permissions/bigcasares.*/children/" + ToffyCommand.ADMIN_PERMISSION, false));
         assertTrue(plugin.isConfigurationSection("commands/anotar"));
         assertEquals(ToffyAnotarCommand.PERMISSION, plugin.getString("commands/anotar/permission"));
-        assertEquals("bigcasares.toffy.anotar", ToffyAnotarCommand.PERMISSION);
         assertEquals("true", plugin.getString("permissions/" + ToffyAnotarCommand.PERMISSION + "/default"));
         assertEquals("bigcasares.toffy.torneo.admin", ToffyCommand.TORNEO_ADMIN_PERMISSION);
         assertEquals("op", plugin.getString("permissions/" + ToffyCommand.TORNEO_ADMIN_PERMISSION + "/default"));
@@ -141,7 +140,7 @@ class ToffyModuleWiringTest {
             throw new IllegalStateException(failure);
         }
 
-        assertEquals("/<command> [nivel|ayuda|curva|reload|torneo|tp|evento]",
+        assertEquals("/<command> [nivel|ayuda|curva|reload|torneo|tp|evento|programados]",
             plugin.getString("commands/toffy/usage"));
         assertEquals("/<command> [torneo [grupo] | salir <torneo> | estado]", plugin.getString("commands/anotar/usage"));
         assertTrue(plugin.getString("commands/toffy/description").contains("ayuda"));

@@ -104,10 +104,22 @@ class EventRulesTest {
 
         ToffyEventSettings settings = ToffyEventSettings.load(yaml);
 
-        assertEquals(30, settings.lobbySeconds());
+        assertEquals(5, settings.lobbySeconds());
         assertEquals(BarColor.YELLOW, settings.bossBar(ToffyEventType.KOTH).color());
         assertEquals("system", settings.tournaments().zone());
         assertEquals(3, settings.warnings().size());
+    }
+
+    @Test
+    void aLobbyBelowFiveSecondsIsRaisedToFiveWithAWarningNotTheDefault() throws Exception {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.loadFromString("lobby-seconds: 0\n");
+
+        ToffyEventSettings settings = ToffyEventSettings.load(yaml);
+
+        assertEquals(5, settings.lobbySeconds());
+        assertTrue(settings.warnings().stream()
+            .anyMatch(warning -> warning.contains("lobby-seconds") && warning.contains("raised to 5")));
     }
 
     @Test

@@ -149,6 +149,21 @@ class YamlToffyTournamentStorageTest {
     }
 
     @Test
+    void aQuarantinedFileIsReportedWithTheNameItWasKeptAs() throws IOException {
+        Path file = directory.resolve("torneos.yml");
+        Files.writeString(file, "tournaments: [unclosed\n");
+
+        YamlToffyTournamentStorage.Quarantined failure = assertThrows(YamlToffyTournamentStorage.Quarantined.class,
+            new YamlToffyTournamentStorage(file)::load);
+
+        assertTrue(Files.notExists(file));
+        assertTrue(Files.isRegularFile(failure.kept()));
+        String kept = failure.kept().getFileName().toString();
+        assertTrue(kept.startsWith("torneos.yml.broken-"), kept);
+        assertTrue(failure.getMessage().contains(kept), failure.getMessage());
+    }
+
+    @Test
     void groupsSurviveARestartWithTheirSettingsMembersAndPlaces() throws IOException {
         Path file = directory.resolve("torneos.yml");
         ToffyTournamentService service = new ToffyTournamentService(new YamlToffyTournamentStorage(file), List.of());

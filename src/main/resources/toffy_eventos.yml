@@ -21,6 +21,7 @@
 #  Los rangos de cada clave estan en el comentario de la clave (minimo a maximo).
 
 # Interruptor de los eventos. false = no se puede iniciar ninguno (los inventarios guardados se siguen devolviendo).
+# Apagarlo NO detiene un evento que ya esta corriendo: solo bloquea los nuevos.
 enabled: true
 
 # Dimensión vacía bigcasares:eventos donde se arman las arenas. Aparece después del primer reinicio.
@@ -30,7 +31,8 @@ arena-dimension: true
 fallback-arena-world: ""
 # Altura de la arena. Rango 0 a 250.
 arena-y: 100
-# Segundos de espera en la sala previa antes de que arranque un evento de arena. Rango 5 a 600.
+# Segundos de espera en la sala previa antes de que arranque un evento de arena. Rango 5 a 600; un valor menor a 5
+# se sube a 5 (con aviso en el log), no vuelve al 30 por defecto.
 # Los anotados del torneo entran solos; los demas se anotan con /anotar <torneo> durante la espera.
 lobby-seconds: 30
 # Segundos de la espera en los que se repite el anuncio con el boton [UNIRSE] (cada uno entre 5 y 600, de mayor a

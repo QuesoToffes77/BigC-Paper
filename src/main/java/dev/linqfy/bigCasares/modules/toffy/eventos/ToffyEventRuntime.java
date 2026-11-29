@@ -1753,9 +1753,6 @@ final class ToffyEventRuntime implements Listener {
             if (restore(player)) {
                 sendCase(player, session, ToffyEvents.CASE_RECUPERADO_ANTES, values(session));
                 deliverOwed(player);
-            } else {
-                restoreBlocked.remove(playerId);
-                restoreBlocked.add(playerId);
             }
             break;
         }
@@ -1817,15 +1814,22 @@ final class ToffyEventRuntime implements Listener {
     }
 
     /**
-     * Keeps the prize of a winner who cannot get it now: the journal records it as evidence and the owed store gives
-     * it when the player next joins. An online winner is told it is pending.
-     */
-    /**
      * Owes a winner who cannot get the prize now. The owed store is the only channel that pays it, on the next join.
-     * The journal only keeps an audit entry marked auto-owed, so nobody is asked to pay it by hand.
+     * The journal only keeps an audit entry marked auto-owed, so nobody is asked to pay it by hand. When the owed store
+     * cannot be written the prize is not owed at all: that is logged and the player is told, and nothing is journaled as
+     * if it were queued.
      */
     private void deferReward(Session current, UUID playerId, ToffyEventSettings.Rewards rewards, boolean online) {
         if (rewards.isEmpty()) return;
+        if (!owed.writable()) {
+            plugin.getLogger().warning("[Eventos] El premio del evento " + current.id + " de " + name(playerId)
+                + " no se pudo guardar: owed.yml no es escribible hasta reiniciar.");
+            Player player = Bukkit.getPlayer(playerId);
+            if (player != null) {
+                player.sendMessage("§cNo se pudo guardar tu premio del evento; avisá a un admin.");
+            }
+            return;
+        }
         owed.addReward(playerId, new EventOwedStore.Reward(current.id, current.type, rewards));
         saveOwed();
         audit(new EventRewardJournal.Pending(UUID.fromString(current.id), playerId, name(playerId),
@@ -1868,6 +1872,21 @@ final class ToffyEventRuntime implements Listener {
             sendCase(player, null, ToffyEvents.CASE_PREMIO_AL_ENTRAR, values(null,
                 "evento", reward.type().displayName(), "premio", rewardLabel(reward.rewards())));
             giveRewards(player, reward.rewards());
+            markDelivered(player, reward);
+        }
+    }
+
+    /**
+     * Marks the audit entry of a prize as delivered, so the admins can tell it was paid. Best effort: the prize is already
+     * given and the owed store no longer holds it, so a failure only leaves the audit entry at auto-owed.
+     */
+    private void markDelivered(Player player, EventOwedStore.Reward reward) {
+        try {
+            rewardJournal.markDelivered(new EventRewardJournal.Pending(UUID.fromString(reward.eventId()),
+                player.getUniqueId(), player.getName(), reward.type(), Instant.now(), reward.rewards()));
+        } catch (IOException | RuntimeException failure) {
+            plugin.getLogger().log(Level.WARNING, "[Eventos] No se pudo marcar como entregado el premio de "
+                + player.getName() + " (evento " + reward.eventId() + ").", failure);
         }
     }
 

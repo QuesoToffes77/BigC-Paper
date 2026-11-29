@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -52,15 +53,31 @@ final class ToffyTournamentService {
     private int[] teleportWarnings = DEFAULT_WARNING_MINUTES;
     private int[] eventWarnings = DEFAULT_WARNING_MINUTES;
     private long missedAfterMillis = DEFAULT_MISSED_AFTER_MILLIS;
+    private ZoneId zone = ZoneId.systemDefault();
 
     /**
-     * Replaces the timings: the minutes before a scheduled teleport and before a scheduled event that warn the sign-ups,
-     * and how late a schedule loaded from the file may be before it is dropped.
+     * The timings of the tournaments, from the {@code torneos} section of {@code toffy_eventos.yml}: the minutes before a
+     * scheduled teleport and before a scheduled event that warn the sign-ups, how late a schedule loaded from the file may
+     * be before it is dropped, and the zone its times are shown in.
      */
-    void useTimings(List<Integer> teleportMinutes, List<Integer> eventMinutes, long missedMillis) {
-        teleportWarnings = teleportMinutes.stream().mapToInt(Integer::intValue).toArray();
-        eventWarnings = eventMinutes.stream().mapToInt(Integer::intValue).toArray();
-        missedAfterMillis = missedMillis;
+    record Timings(List<Integer> teleportMinutes, List<Integer> eventMinutes, long missedAfterMillis, ZoneId zone) {
+        Timings {
+            teleportMinutes = List.copyOf(teleportMinutes);
+            eventMinutes = List.copyOf(eventMinutes);
+        }
+
+        static Timings defaults() {
+            List<Integer> warnings = Arrays.stream(DEFAULT_WARNING_MINUTES).boxed().toList();
+            return new Timings(warnings, warnings, DEFAULT_MISSED_AFTER_MILLIS, ZoneId.systemDefault());
+        }
+    }
+
+    /** Replaces the timings; see {@link Timings}. */
+    void useTimings(Timings timings) {
+        teleportWarnings = timings.teleportMinutes().stream().mapToInt(Integer::intValue).toArray();
+        eventWarnings = timings.eventMinutes().stream().mapToInt(Integer::intValue).toArray();
+        missedAfterMillis = timings.missedAfterMillis();
+        zone = timings.zone();
     }
 
     ToffyTournamentService(ToffyTournamentStorage storage, Collection<ToffyTournament> initial) {
@@ -73,9 +90,19 @@ final class ToffyTournamentService {
      */
     ToffyTournamentService(ToffyTournamentStorage storage, Collection<ToffyTournament> initial, LongSupplier clock,
                            Consumer<String> log) {
+        this(storage, initial, clock, log, Timings.defaults());
+    }
+
+    /**
+     * The timings are in place before the schedules are restored: a warning that has already passed is marked as sent
+     * and a schedule later than the configured window is dropped, so a configured window applies at startup too.
+     */
+    ToffyTournamentService(ToffyTournamentStorage storage, Collection<ToffyTournament> initial, LongSupplier clock,
+                           Consumer<String> log, Timings timings) {
         this.storage = storage;
         this.clock = clock;
         this.log = log;
+        useTimings(timings);
         initial.forEach(tournament -> tournaments.put(tournament.key(), tournament));
         // Prize items that do not parse are dropped with a warning, so the events never try to give them.
         for (ToffyTournament tournament : tournaments.values()) {
@@ -92,7 +119,13 @@ final class ToffyTournamentService {
     }
 
     static ToffyTournamentService load(ToffyTournamentStorage storage, Consumer<String> log) throws IOException {
-        return new ToffyTournamentService(storage, storage.load(), System::currentTimeMillis, log);
+        return load(storage, log, Timings.defaults());
+    }
+
+    /** Loads the tournaments with {@code timings}, which apply to the schedules restored from the file. */
+    static ToffyTournamentService load(ToffyTournamentStorage storage, Consumer<String> log, Timings timings)
+            throws IOException {
+        return new ToffyTournamentService(storage, storage.load(), System::currentTimeMillis, log, timings);
     }
 
     /** Current epoch millis of the injected clock. */
@@ -954,7 +987,6 @@ final class ToffyTournamentService {
      */
     private void restoreSchedules() {
         long now = now();
-        ZoneId zone = ZoneId.systemDefault();
         boolean dropped = false;
         for (ToffyTournament tournament : tournaments.values()) {
             Long at = tournament.scheduledAt();

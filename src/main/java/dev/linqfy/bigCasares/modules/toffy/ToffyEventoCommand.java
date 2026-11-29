@@ -41,7 +41,7 @@ final class ToffyEventoCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         if (args.length == 0 || args[0].equalsIgnoreCase("estado")) {
-            tournamentCommand.event(sender, withLabel(new String[] {"estado"}));
+            status(sender);
             return true;
         }
         switch (args[0].toLowerCase(Locale.ROOT)) {
@@ -50,6 +50,19 @@ final class ToffyEventoCommand implements CommandExecutor, TabCompleter {
             default -> tournamentCommand.event(sender, withLabel(args));
         }
         return true;
+    }
+
+    /**
+     * {@code /evento} and {@code /evento estado}: the status of the staff event. Everyone may read it, so it needs no
+     * permission (only the staff subcommands do).
+     */
+    private void status(CommandSender sender) {
+        ToffyEvents events = module.events();
+        if (events == null) {
+            sender.sendMessage(ToffyEvents.UNAVAILABLE_TEXT);
+            return;
+        }
+        events.status().forEach(sender::sendMessage);
     }
 
     /** {@code /evento unirse}: signs the player up to the tournament of the lobby (level and capacity apply). */

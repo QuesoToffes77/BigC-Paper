@@ -53,25 +53,17 @@ final class EventRewardJournal {
     static final String MANUAL_REVIEW = "manual-review";
     /** Status of an audit entry whose prize the owed store pays on the player's next join. */
     static final String AUTO_OWED = "auto-owed";
+    /** Status of an entry whose prize was given on the player's join, so the admins can tell it was paid. */
+    static final String DELIVERED = "delivered";
 
-    Path record(Pending pending) throws IOException {
-        return record(pending, MANUAL_REVIEW, "inventory-restoration-unconfirmed");
-    }
-
+    /**
+     * Writes the evidence of an entry. Evidence that already exists is never replaced: the same content is accepted,
+     * other content is a conflict.
+     */
     Path record(Pending pending, String status, String reason) throws IOException {
-        YamlConfiguration yaml = new YamlConfiguration();
-        yaml.set("status", status);
-        yaml.set("reason", reason);
-        yaml.set("event-id", pending.eventId().toString());
-        yaml.set("player-id", pending.playerId().toString());
-        yaml.set("player-name", pending.playerName());
-        yaml.set("event-type", pending.type().name());
-        yaml.set("recorded-at", pending.time().toString());
-        yaml.set("rewards.items", pending.rewards().items());
-        yaml.set("rewards.commands", pending.rewards().commands());
-        String content = yaml.saveToString();
+        String content = content(pending, status, reason, "recorded-at");
         Files.createDirectories(directory);
-        Path target = directory.resolve(pending.eventId() + "-" + pending.playerId() + ".yml");
+        Path target = targetOf(pending);
         if (Files.exists(target)) {
             if (!Files.readString(target, StandardCharsets.UTF_8).equals(content)) {
                 throw new IOException("Conflicting pending reward evidence: " + target);
@@ -95,5 +87,36 @@ final class EventRewardJournal {
         PlayerDataCheckpoint.forceDirectory(directory);
         PlayerDataCheckpoint.forceDirectory(directory.getParent());
         return target;
+    }
+
+    /**
+     * Marks the entry of {@code pending} as delivered, replacing the auto-owed evidence written when the prize was
+     * queued. The one write that replaces evidence: it only ever changes the status, the entry itself stays.
+     */
+    Path markDelivered(Pending pending) throws IOException {
+        Files.createDirectories(directory);
+        Path target = targetOf(pending);
+        EventSnapshotStore.replaceFile(target, content(pending, DELIVERED, "paid-on-join", "delivered-at"));
+        PlayerDataCheckpoint.forceFile(target);
+        PlayerDataCheckpoint.forceDirectory(directory);
+        return target;
+    }
+
+    private Path targetOf(Pending pending) {
+        return directory.resolve(pending.eventId() + "-" + pending.playerId() + ".yml");
+    }
+
+    private static String content(Pending pending, String status, String reason, String timeKey) {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.set("status", status);
+        yaml.set("reason", reason);
+        yaml.set("event-id", pending.eventId().toString());
+        yaml.set("player-id", pending.playerId().toString());
+        yaml.set("player-name", pending.playerName());
+        yaml.set("event-type", pending.type().name());
+        yaml.set(timeKey, pending.time().toString());
+        yaml.set("rewards.items", pending.rewards().items());
+        yaml.set("rewards.commands", pending.rewards().commands());
+        return yaml.saveToString();
     }
 }

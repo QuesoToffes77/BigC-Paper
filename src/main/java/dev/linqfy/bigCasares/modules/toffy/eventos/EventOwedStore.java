@@ -146,9 +146,8 @@ final class EventOwedStore {
             }
         }
         Files.createDirectories(file.getParent());
-        Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
-        Files.writeString(temporary, yaml.saveToString(), StandardCharsets.UTF_8);
-        Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
+        // Same write as the snapshots: a crash during the save must not leave a half-written list of what is owed.
+        EventSnapshotStore.replaceFile(file, yaml.saveToString());
     }
 
     /** What the player is owed, if anything. */

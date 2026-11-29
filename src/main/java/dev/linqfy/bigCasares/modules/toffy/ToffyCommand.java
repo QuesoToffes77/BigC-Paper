@@ -48,8 +48,13 @@ final class ToffyCommand implements CommandExecutor, TabCompleter {
             }
             case "ayuda" -> ToffyHelp.lines(permissions(sender)).forEach(sender::sendMessage);
             case "programados" -> {
-                if (allowed(sender, TORNEO_ADMIN_PERMISSION) && module.tournaments() != null) {
-                    tournamentCommand.scheduled(sender, module.tournaments());
+                if (allowed(sender, TORNEO_ADMIN_PERMISSION)) {
+                    ToffyTournamentService tournaments = module.tournaments();
+                    if (tournaments == null) {
+                        sender.sendMessage("§cToffy Complementaries no esta disponible.");
+                    } else {
+                        tournamentCommand.scheduled(sender, tournaments);
+                    }
                 }
             }
             case "reload" -> {

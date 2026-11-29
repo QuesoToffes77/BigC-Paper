@@ -6,6 +6,7 @@ import dev.linqfy.bigCasares.dimension.DimensionStatus;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.InventoryCustody;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
+import dev.linqfy.bigCasares.modules.toffy.ToffyModule;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.command.CommandSender;
@@ -26,7 +27,7 @@ import java.util.logging.Level;
 
 /**
  * Staff-started events (Lifesteal, KOTH, TNT Tag, Spleef) of the Toffy Complementaries module. An event always runs
- * on a tournament's sign-up list. {@link dev.linqfy.bigCasares.modules.toffy.ToffyModule} creates this object and
+ * on a tournament's sign-up list. {@link ToffyModule} creates this object and
  * enables it with its own registrations, so everything here is undone when the module is disabled.
  */
 public final class ToffyEvents {
@@ -240,8 +241,9 @@ public final class ToffyEvents {
         } else if (data.moved()) {
             plugin.getLogger().info("[Eventos] Moved data/staff-events to data/toffy-complementaries/eventos.");
         }
+        data.warnings().forEach(warning -> plugin.getLogger().warning("[Eventos] " + warning));
         Path folder = data.folder();
-        EventSnapshotStore store = new EventSnapshotStore(folder.resolve("snapshots.yml"));
+        EventSnapshotStore store = new EventSnapshotStore(folder.resolve("snapshots.yml"), plugin.getLogger());
         try {
             store.load();
         } catch (IOException failure) {

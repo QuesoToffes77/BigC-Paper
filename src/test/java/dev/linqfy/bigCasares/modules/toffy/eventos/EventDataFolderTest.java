@@ -101,4 +101,26 @@ class EventDataFolderTest {
         assertNotNull(result.failure());
         assertEquals("inventories", Files.readString(legacy.resolve("snapshots.yml"), StandardCharsets.UTF_8));
     }
+
+    @Test
+    void theLegacyRewardJournalMovesIntoTheExistingFolderWithoutOverwritingAnything() throws Exception {
+        Path legacy = data.resolve("data/staff-events");
+        Path current = data.resolve("data/toffy-complementaries/eventos");
+        Files.createDirectories(legacy.resolve("rewards-pending"));
+        Files.createDirectories(current.resolve("rewards-pending"));
+        Files.writeString(legacy.resolve("rewards-pending/a.yml"), "legacy-a", StandardCharsets.UTF_8);
+        Files.writeString(legacy.resolve("rewards-pending/b.yml"), "legacy-b", StandardCharsets.UTF_8);
+        Files.writeString(current.resolve("rewards-pending/b.yml"), "current-b", StandardCharsets.UTF_8);
+
+        EventDataFolder.Resolution result = EventDataFolder.resolve(data);
+
+        assertEquals(current, result.folder());
+        assertFalse(result.moved());
+        assertEquals("legacy-a", Files.readString(current.resolve("rewards-pending/a.yml"), StandardCharsets.UTF_8));
+        assertFalse(Files.exists(legacy.resolve("rewards-pending/a.yml")));
+        assertEquals("current-b", Files.readString(current.resolve("rewards-pending/b.yml"), StandardCharsets.UTF_8));
+        assertEquals("legacy-b", Files.readString(legacy.resolve("rewards-pending/b.yml"), StandardCharsets.UTF_8));
+        assertEquals(1, result.warnings().size());
+        assertTrue(result.warnings().getFirst().contains("b.yml"));
+    }
 }
