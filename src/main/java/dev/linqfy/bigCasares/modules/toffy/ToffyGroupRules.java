@@ -53,6 +53,15 @@ final class ToffyGroupRules {
         return Optional.empty();
     }
 
+    /**
+     * Whether a level fits the range of the tournament and, when given, the range of the group. Used at every admission
+     * to a running arena event, for players already signed up as well as new ones: the sign-up does not re-check the
+     * level, so a player who grew out of the range after signing up is refused here.
+     */
+    static boolean fitsLevel(ToffyTournament tournament, ToffyGroup group, double level) {
+        return tournament.allowsLevel(level) && (group == null || group.allowsLevel(level));
+    }
+
     /** Open groups of the tournament, in creation order: the ones players may choose. */
     static List<ToffyGroup> openGroups(ToffyTournament tournament) {
         return tournament.groups().stream().filter(ToffyGroup::open).toList();

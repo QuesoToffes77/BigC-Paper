@@ -532,7 +532,51 @@ public final class ToffyModule implements PluginModule {
                 return current == null ? Optional.empty()
                     : current.find(tournamentKey).map(ToffyTournament::rewards).filter(rewards -> !rewards.isEmpty());
             }
+
+            @Override
+            public boolean signedUp(String tournamentKey, String group, UUID playerId) {
+                ToffyTournamentService current = tournaments;
+                if (current == null) {
+                    return false;
+                }
+                Optional<ToffyTournament> found = current.find(tournamentKey);
+                if (found.isEmpty() || !found.get().participants().containsKey(playerId)) {
+                    return false;
+                }
+                return group == null || current.groupOf(tournamentKey, playerId).filter(group::equals).isPresent();
+            }
+
+            @Override
+            public boolean levelFits(String tournamentKey, String group, Player player) {
+                return levelAdmits(tournamentKey, group, player);
+            }
         };
+    }
+
+    /**
+     * Whether the real level of an online player fits the tournament and, when the event is limited to a group, that
+     * group. A player outside the range is told why, with the same message as the sign-up. Main thread only.
+     */
+    private boolean levelAdmits(String tournamentKey, String group, Player player) {
+        ToffyTournamentService current = tournaments;
+        Optional<ToffyTournament> found = current == null ? Optional.empty() : current.find(tournamentKey);
+        if (found.isEmpty()) {
+            return false;
+        }
+        ToffyTournament tournament = found.get();
+        ToffyGroup target = null;
+        if (group != null) {
+            target = current.group(tournament.key(), group).orElse(null);
+            if (target == null) {
+                return false;
+            }
+        }
+        double level = realLevel(player);
+        if (ToffyGroupRules.fitsLevel(tournament, target, level)) {
+            return true;
+        }
+        send(player, ToffyMessages.NIVEL_FUERA_DE_RANGO, tournament.key(), rangeTexts(tournament, target, player, level));
+        return false;
     }
 
     /**
@@ -565,7 +609,7 @@ public final class ToffyModule implements PluginModule {
             if (online != null) {
                 // The real level is read once: the range check and the message both use the same value.
                 double level = realLevel(online);
-                if (!fitsTournament(tournament, target, level)) {
+                if (!ToffyGroupRules.fitsLevel(tournament, target, level)) {
                     skipped++;
                     send(online, ToffyMessages.NIVEL_FUERA_DE_RANGO, tournament.key(),
                         rangeTexts(tournament, target, online, level));
@@ -583,10 +627,6 @@ public final class ToffyModule implements PluginModule {
         return Optional.of(new ToffyEvents.Roster(name, players, target == null ? null : target.key()));
     }
 
-    /** Whether the level is inside the level range of the tournament and, when given, of the group. */
-    private static boolean fitsTournament(ToffyTournament tournament, ToffyGroup group, double level) {
-        return tournament.allowsLevel(level) && (group == null || group.allowsLevel(level));
-    }
 
     /** Creates {@code toffy_eventos.yml} on first start and copies the values of an old {@code staff-events} section. */
     private void prepareEventsFile() {
@@ -747,7 +787,7 @@ public final class ToffyModule implements PluginModule {
             }
             ToffyGroup group = tournament.groupOf(id).flatMap(tournament::group).orElse(null);
             double level = realLevel(player);
-            if (!fitsTournament(tournament, group, level)) {
+            if (!ToffyGroupRules.fitsLevel(tournament, group, level)) {
                 outOfRange++;
                 send(player, ToffyMessages.NIVEL_FUERA_DE_RANGO, tournament.key(),
                     rangeTexts(tournament, group, player, level));
@@ -798,7 +838,7 @@ public final class ToffyModule implements PluginModule {
         List<Player> eligible = new ArrayList<>();
         for (UUID id : tournament.participants().keySet()) {
             Player player = server().getPlayer(id);
-            if (player != null && fitsTournament(tournament, null, realLevel(player))) {
+            if (player != null && ToffyGroupRules.fitsLevel(tournament, null, realLevel(player))) {
                 eligible.add(player);
             }
         }

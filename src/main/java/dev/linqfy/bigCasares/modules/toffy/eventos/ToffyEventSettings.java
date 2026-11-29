@@ -28,6 +28,7 @@ public record ToffyEventSettings(
     int arenaY,
     int lobbySeconds,
     List<Integer> lobbyCountdownSeconds,
+    int lobbyAdmissionsPerTick,
     Lifesteal lifesteal,
     Koth koth,
     TntTag tntTag,
@@ -240,6 +241,7 @@ public record ToffyEventSettings(
             reader.between("arena-y", 100, 0, 250),
             reader.raisedToMinimum("lobby-seconds", 30, 5, 600),
             reader.seconds("lobby-countdown-seconds", List.of(20, 10), 5, 600),
+            reader.between("lobby-admissions-per-tick", 5, 1, 50),
             lifesteal, koth, tntTag, spleef, arena, bars, sounds, commands, tournaments, reader.warnings);
     }
 

@@ -96,6 +96,23 @@ class ToffyGroupRulesTest {
     }
 
     @Test
+    void anAlreadySignedUpPlayerOutOfTheRangeFailsTheArenaAdmission() {
+        ToffyTournament tournament = new ToffyTournament("tenis", "Tenis");
+        tournament.setLevelRange(0.0, 100.0);
+        // Signed up at level 50; the sign-up itself stays, only the admission to the arena checks the level again.
+        tournament.putParticipant(ANA, "Ana");
+
+        assertTrue(ToffyGroupRules.fitsLevel(tournament, null, 50.0));
+        assertTrue(tournament.participants().containsKey(ANA));
+        assertFalse(ToffyGroupRules.fitsLevel(tournament, null, 150.0));
+
+        ToffyGroup ranged = group("potencia", true);
+        ranged.setLevelRange(40.0, 60.0);
+        assertFalse(ToffyGroupRules.fitsLevel(tournament, ranged, 70.0));
+        assertTrue(ToffyGroupRules.fitsLevel(tournament, ranged, 50.0));
+    }
+
+    @Test
     void reservedKeywordsCannotBeGroupNames() {
         for (String word : List.of("forzar", "grupo", "lugar", "todos", "sin", "agregar", "borrar", "cancelar",
             "abierto", "salir", "estado")) {

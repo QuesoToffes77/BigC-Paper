@@ -156,8 +156,8 @@ final class ToffyEventRuntime implements Listener {
         private final Map<UUID, Integer> lastHearts = new HashMap<>();
         // Lifesteal: the permanent hearts of roster players when they left, capped with the owed permanent hearts.
         private final Map<UUID, Integer> lastPermanent = new HashMap<>();
-        // Arena events: every sign-up of the tournament (or group) when the event started; the lobby takes them in.
-        private final Set<UUID> signUps = new LinkedHashSet<>();
+        // Arena events: sign-ups of the tournament (or group) still waiting to enter the lobby, in admission order.
+        private final PendingSignUps pending = new PendingSignUps();
         private String tournament;
         /** Group the event is limited to, or null for the whole sign-up list. */
         private String group;
@@ -394,7 +394,7 @@ final class ToffyEventRuntime implements Listener {
             return;
         }
         if (current.type.arena() && current.phase == Phase.LOBBY) {
-            join(current, player);
+            admit(current, List.of(player));
         } else if (current.phase == Phase.PREPARING) {
             sendCase(player, current, ToffyEvents.CASE_PREPARANDO, values(current));
         } else {
@@ -424,8 +424,13 @@ final class ToffyEventRuntime implements Listener {
             }
             return true;
         }
-        if (!current.type.arena() || !current.participants.contains(playerId)) {
+        if (!current.type.arena()) {
             return false;
+        }
+        // A sign-up still waiting for the lobby (also while the arena is built) must not enter when the lobby opens.
+        boolean waiting = current.pending.remove(playerId);
+        if (!current.participants.contains(playerId)) {
+            return waiting;
         }
         if (current.koth != null) {
             current.koth.forget(playerId);
@@ -443,47 +448,98 @@ final class ToffyEventRuntime implements Listener {
         return allowed.contains(label);
     }
 
-    private void join(Session current, Player player) {
-        UUID playerId = player.getUniqueId();
-        if (current.phase == Phase.PREPARING) {
-            sendCase(player, current, ToffyEvents.CASE_PREPARANDO, values(current));
+    /**
+     * Admits players into the lobby of an arena event as one batch. Each one must still be signed up (and in the group,
+     * when the event is limited to one), inside the level range, alive and with a free inventory. The inventories of the
+     * ones who pass are saved with a single write before they are cleared. A player who cannot join leaves the pending
+     * queue, so the lobby never waits for a refused sign-up. Only called while the lobby is open.
+     */
+    private void admit(Session current, List<Player> players) {
+        List<Player> candidates = List.copyOf(players);
+        List<Player> ready = new ArrayList<>(candidates.size());
+        for (Player player : candidates) {
+            UUID playerId = player.getUniqueId();
+            if (current.participants.contains(playerId)) {
+                current.pending.remove(playerId);
+                continue;
+            }
+            // Signed up (and in the group, when limited) and inside the level range, checked now and not at the sign-up:
+            // a player who grew out of the range or left the tournament is refused and leaves the queue.
+            if (!tournaments.signedUp(current.tournament, current.group, playerId)
+                || !tournaments.levelFits(current.tournament, current.group, player)) {
+                current.pending.remove(playerId);
+                continue;
+            }
+            if (player.isDead()) {
+                current.pending.remove(playerId);
+                sendCase(player, current, ToffyEvents.CASE_REAPARECE, values(current));
+                continue;
+            }
+            if (InventoryCustody.ownedByOther(plugin.getServer(), playerId, custody)) {
+                current.pending.remove(playerId);
+                sendCase(player, current, ToffyEvents.CASE_INVENTARIO_OCUPADO, values(current));
+                continue;
+            }
+            if (store.contains(playerId) && !restore(player)) {
+                current.pending.remove(playerId);
+                sendCase(player, current, ToffyEvents.CASE_INVENTARIO_PENDIENTE, values(current));
+                continue;
+            }
+            ready.add(player);
+        }
+        if (ready.isEmpty()) {
             return;
         }
-        if (player.isDead()) {
-            sendCase(player, current, ToffyEvents.CASE_REAPARECE, values(current));
-            return;
-        }
-        if (InventoryCustody.ownedByOther(plugin.getServer(), playerId, custody)) {
-            sendCase(player, current, ToffyEvents.CASE_INVENTARIO_OCUPADO, values(current));
-            return;
-        }
-        if (store.contains(playerId) && !restore(player)) {
-            sendCase(player, current, ToffyEvents.CASE_INVENTARIO_PENDIENTE, values(current));
-            return;
+        // Every inventory of the batch is on disk before any of them is cleared; a failed write refuses the whole batch.
+        List<EventPlayerSnapshot> snapshots = new ArrayList<>(ready.size());
+        for (Player player : ready) {
+            snapshots.add(capture(player));
         }
         try {
-            store.put(capture(player));
+            store.putAll(snapshots);
         } catch (IOException failure) {
-            plugin.getLogger().log(Level.SEVERE, "[Eventos] Could not save the inventory of " + player.getName(), failure);
-            sendCase(player, current, ToffyEvents.CASE_INVENTARIO_NO_GUARDADO, values(current));
+            plugin.getLogger().log(Level.SEVERE, "[Eventos] Could not save the inventories of " + ready.size()
+                + " players joining the lobby", failure);
+            for (Player player : ready) {
+                current.pending.remove(player.getUniqueId());
+                sendCase(player, current, ToffyEvents.CASE_INVENTARIO_NO_GUARDADO, values(current));
+            }
             return;
         }
-        current.participants.add(playerId);
-        prepare(player, GameMode.ADVENTURE);
-        teleport(player, current.arena.lobbySpot());
-        current.bar.addPlayer(player);
-        sendCase(player, current, ToffyEvents.CASE_JOINED, values(current, "jugador", player.getName()));
-        participantsCase(current, ToffyEvents.CASE_UNIDO_OTROS, values(current, "jugador", player.getName()));
+        List<String> names = new ArrayList<>(ready.size());
+        for (Player player : ready) {
+            UUID playerId = player.getUniqueId();
+            current.pending.remove(playerId);
+            current.participants.add(playerId);
+            prepare(player, GameMode.ADVENTURE);
+            teleport(player, current.arena.lobbySpot());
+            current.bar.addPlayer(player);
+            names.add(player.getName());
+            sendCase(player, current, ToffyEvents.CASE_JOINED, values(current, "jugador", player.getName()));
+        }
+        // One line for the whole batch, sent once to everybody inside, instead of one per player and participant.
+        participantsCase(current, ToffyEvents.CASE_UNIDO_OTROS, values(current, "jugador", String.join(", ", names)));
     }
 
-    /** Every sign-up of the tournament (or of its group) that is online joins the lobby when it opens. */
-    private void joinSignedUp(Session current) {
-        for (UUID playerId : List.copyOf(current.signUps)) {
+    /**
+     * Admits the next batch of waiting sign-ups of the lobby: at most {@code lobby-admissions-per-tick} online players per
+     * call, so a large sign-up list never stalls the main thread. Offline sign-ups keep their place in the queue.
+     */
+    private void admitPendingBatch(Session current) {
+        List<UUID> ids = current.pending.nextBatch(settings.lobbyAdmissionsPerTick(), id -> Bukkit.getPlayer(id) != null);
+        List<Player> batch = new ArrayList<>(ids.size());
+        for (UUID playerId : ids) {
             Player player = Bukkit.getPlayer(playerId);
-            if (player != null && !current.participants.contains(playerId)) {
-                join(current, player);
+            if (player != null) {
+                batch.add(player);
             }
         }
+        admit(current, batch);
+    }
+
+    /** Whether an online sign-up still waits to enter the lobby; the match does not start while one does. */
+    private boolean onlineSignUpsWaiting(Session current) {
+        return current.pending.anyMatch(playerId -> Bukkit.getPlayer(playerId) != null);
     }
 
     /** Placeholders of a case; {@code current} may be null when no event runs (rewards of offline players). */
@@ -786,7 +842,7 @@ final class ToffyEventRuntime implements Listener {
         current.lobbySeconds = Math.max(5, lobbySeconds);
         current.tournament = tournamentKey;
         current.tournamentName = roster.displayName();
-        current.signUps.addAll(roster.players());
+        current.pending.addAll(roster.players());
         current.group = roster.group();
         session = current;
         sender.sendMessage(PREFIX + "§7Preparando la arena de " + type.displayName() + ".");
@@ -806,7 +862,6 @@ final class ToffyEventRuntime implements Listener {
             current.secondsLeft = current.totalSeconds;
             Bukkit.getOnlinePlayers().forEach(current.bar::addPlayer);
             describe(current);
-            joinSignedUp(current);
             announceJoin(current);
             updateBar(current);
         } catch (RuntimeException failure) {
@@ -874,6 +929,12 @@ final class ToffyEventRuntime implements Listener {
                 "segundos", String.valueOf(current.secondsLeft)));
             participants(current).forEach(player -> playSound(player, ToffyEventSettings.SOUND_LOBBY_COUNTDOWN));
         }
+        if (current.secondsLeft <= 0 && onlineSignUpsWaiting(current)) {
+            // The match waits for the online sign-ups that have not entered yet; the batches admit them within a few ticks.
+            current.secondsLeft = 0;
+            updateBar(current);
+            return;
+        }
         updateBar(current);
         if (current.secondsLeft <= 0) {
             begin(current);
@@ -881,6 +942,12 @@ final class ToffyEventRuntime implements Listener {
     }
 
     private void begin(Session current) {
+        // Levels move while the lobby waits: a participant now out of the range is dropped, with the state given back.
+        for (Player player : participants(current)) {
+            if (!tournaments.levelFits(current.tournament, current.group, player)) {
+                eliminate(current, player.getUniqueId(), Cause.LEFT, true);
+            }
+        }
         List<Player> players = participants(current);
         int minimum = settings.minPlayers(current.type);
         if (players.size() < minimum) {
@@ -1196,6 +1263,10 @@ final class ToffyEventRuntime implements Listener {
         }
         if (current.type.arena()) {
             checkPositions(current);
+            // Sign-ups enter the lobby in small batches on every tick, so the countdown never waits for a long queue.
+            if (session == current && current.phase == Phase.LOBBY) {
+                admitPendingBatch(current);
+            }
         }
         if (session != current || ++fastTicks % 4 != 0) {
             return;
@@ -1391,10 +1462,13 @@ final class ToffyEventRuntime implements Listener {
             }
             return;
         }
+        // The floor is built with the configured material (the settings of this session; they cannot change mid-event).
         boolean spleefBreak = current.type == ToffyEventType.SPLEEF
             && current.phase == Phase.RUNNING
             && current.graceLeft <= 0
-            && event.getBlock().getType() == Material.SNOW_BLOCK;
+            && event.getBlock().getWorld().equals(current.world)
+            && SpleefRules.breakable(current.layout, event.getBlock().getX(), event.getBlock().getY(),
+                event.getBlock().getZ(), event.getBlock().getType(), settings.arena().materials().spleefFloor());
         if (spleefBreak) {
             event.setDropItems(false);
             event.setExpToDrop(0);

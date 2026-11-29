@@ -15,10 +15,13 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -117,6 +120,41 @@ public final class EventSnapshotStore {
                 snapshots.remove(snapshot.playerId());
             } else {
                 snapshots.put(snapshot.playerId(), previous);
+            }
+            throw failure;
+        }
+    }
+
+    /**
+     * Stores several snapshots with one write of the file: the whole batch is saved or none of it is, so a failed batch
+     * leaves nothing half-recorded. Used when several players enter an arena at once.
+     *
+     * @throws IllegalArgumentException when the batch holds the same player twice
+     */
+    public synchronized void putAll(Collection<EventPlayerSnapshot> batch) throws IOException {
+        if (batch.isEmpty()) {
+            return;
+        }
+        Set<UUID> ids = new HashSet<>();
+        for (EventPlayerSnapshot snapshot : batch) {
+            if (!ids.add(snapshot.playerId())) {
+                throw new IllegalArgumentException("The batch holds two snapshots of " + snapshot.playerId());
+            }
+        }
+        // A null value records "no previous snapshot", so the rollback removes the entry instead of restoring it.
+        Map<UUID, EventPlayerSnapshot> previous = new LinkedHashMap<>();
+        for (EventPlayerSnapshot snapshot : batch) {
+            previous.put(snapshot.playerId(), snapshots.put(snapshot.playerId(), snapshot));
+        }
+        try {
+            save();
+        } catch (IOException failure) {
+            for (Map.Entry<UUID, EventPlayerSnapshot> entry : previous.entrySet()) {
+                if (entry.getValue() == null) {
+                    snapshots.remove(entry.getKey());
+                } else {
+                    snapshots.put(entry.getKey(), entry.getValue());
+                }
             }
             throw failure;
         }

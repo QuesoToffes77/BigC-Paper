@@ -198,6 +198,23 @@ public final class ToffyEvents {
         default Optional<ToffyEventSettings.Rewards> rewards(String tournamentKey) {
             return Optional.empty();
         }
+
+        /**
+         * Whether the player is still a sign-up of the tournament and, when the event is limited to a group, still in
+         * that group. Checked before each admission, because a sign-up can be withdrawn while the arena is built. The
+         * default admits nobody.
+         */
+        default boolean signedUp(String tournamentKey, String group, UUID playerId) {
+            return false;
+        }
+
+        /**
+         * Whether the real level of the online player fits the tournament and, when given, the group. A player who does
+         * not fit is told why by the implementation. The default admits nobody.
+         */
+        default boolean levelFits(String tournamentKey, String group, Player player) {
+            return false;
+        }
     }
 
     private final BigCasares plugin;

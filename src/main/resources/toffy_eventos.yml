@@ -38,6 +38,11 @@ lobby-seconds: 30
 # Segundos de la espera en los que se repite el anuncio con el boton [UNIRSE] (cada uno entre 5 y 600, de mayor a
 # menor). Ademas, en los ultimos 5 segundos cada uno recibe la cuenta regresiva. Por defecto: 20 y 10.
 lobby-countdown-seconds: [20, 10]
+# Cuantos anotados entran a la sala previa en cada tanda (entre 1 y 50; fuera de rango se usa 5). Cada tanda se guarda
+# en disco una sola vez y avisa una sola vez a los que ya estaban adentro, asi un torneo grande no traba el servidor.
+# Los anotados desconectados esperan su turno; la cuenta regresiva no empieza la partida mientras haya anotados
+# conectados sin entrar. Por defecto: 5.
+lobby-admissions-per-tick: 5
 
 # Lista de comandos que puede usar un participante durante el evento (sin la barra, en minúsculas).
 allowed-commands: [anotar, toffy, tcomp, evento, eventos]
