@@ -104,6 +104,86 @@ class NetheriteQuestTest {
     }
 
     @Test
+    void eachBossSoulCanBeEarnedOnlyOnce() {
+        NetheriteQuestBook book = new NetheriteQuestBook(NetheriteQuestSettings.defaults());
+
+        assertTrue(book.awardSoulOnce(player, "mutango", "Mutango"));
+        assertFalse(book.awardSoulOnce(player, "mutango", "Mutango"));
+        assertEquals(1, book.view(player).pendingSouls().get("mutango").amount());
+
+        String receipt = book.beginSoulDelivery(player, "mutango", 1).orElseThrow();
+        book.resolveSoulDelivery(player, receipt, true);
+        assertFalse(book.awardSoulOnce(player, "mutango", "Mutango"));
+        assertTrue(book.view(player).pendingSouls().isEmpty());
+
+        assertTrue(book.awardSoulOnce(player, "don-pollo", "Don Pollo"));
+        assertTrue(book.awardSoulOnce(UUID.randomUUID(), "mutango", "Mutango"));
+    }
+
+    @Test
+    void claimedSoulsSurviveARestart(@TempDir Path directory) throws Exception {
+        NetheriteQuestBook book = new NetheriteQuestBook(NetheriteQuestSettings.defaults());
+        book.awardSoulOnce(player, "mutango", "Mutango");
+        String receipt = book.beginSoulDelivery(player, "mutango", 1).orElseThrow();
+        book.resolveSoulDelivery(player, receipt, true);
+        NetheriteQuestStore store = new NetheriteQuestStore(directory.resolve("quests.yml"));
+        store.save(book);
+
+        NetheriteQuestBook restored = new NetheriteQuestBook(NetheriteQuestSettings.defaults());
+        store.loadInto(restored);
+
+        assertFalse(restored.awardSoulOnce(player, "mutango", "Mutango"));
+    }
+
+    @Test
+    void soulsThatDidNotComeFromABossDoNotCountAsEarnedAfterARestart(@TempDir Path directory) throws Exception {
+        NetheriteQuestBook book = new NetheriteQuestBook(NetheriteQuestSettings.defaults());
+        book.addPendingSoul(player, "mutango", "mutango", 1);
+        NetheriteQuestStore store = new NetheriteQuestStore(directory.resolve("quests.yml"));
+        store.save(book);
+
+        NetheriteQuestBook restored = new NetheriteQuestBook(NetheriteQuestSettings.defaults());
+        store.loadInto(restored);
+
+        assertTrue(restored.awardSoulOnce(player, "mutango", "Mutango"));
+    }
+
+    @Test
+    void legacyDataCountsTheSoulsItProvesWereAlreadyEarned(@TempDir Path directory) throws Exception {
+        Path file = directory.resolve("quests.yml");
+        Files.writeString(file, String.join("\n",
+            "players:",
+            "  " + player + ":",
+            "    activations: 2",
+            "    souls:",
+            "      leggings: mutango",
+            "    pending-souls:",
+            "      don-pollo:",
+            "        name: Don Pollo",
+            "        amount: 1"));
+        NetheriteQuestBook book = new NetheriteQuestBook(NetheriteQuestSettings.defaults());
+        new NetheriteQuestStore(file).loadInto(book);
+
+        assertFalse(book.awardSoulOnce(player, "mutango", "Mutango"));
+        assertFalse(book.awardSoulOnce(player, "don-pollo", "Don Pollo"));
+        assertTrue(book.awardSoulOnce(player, "sahur", "Sahur"));
+    }
+
+    @Test
+    void adminResetLetsSoulsBeEarnedAgainExceptTheOnesStillOwed() {
+        NetheriteQuestBook book = new NetheriteQuestBook(NetheriteQuestSettings.defaults());
+        book.awardSoulOnce(player, "mutango", "Mutango");
+        String receipt = book.beginSoulDelivery(player, "mutango", 1).orElseThrow();
+        book.resolveSoulDelivery(player, receipt, true);
+        book.awardSoulOnce(player, "don-pollo", "Don Pollo");
+
+        book.resetPlayer(player);
+
+        assertTrue(book.awardSoulOnce(player, "mutango", "Mutango"));
+        assertFalse(book.awardSoulOnce(player, "don-pollo", "Don Pollo"));
+    }
+
+    @Test
     void soulDeliveryReceiptRemainsPendingAfterRestart(@TempDir Path directory) throws Exception {
         NetheriteQuestBook book = new NetheriteQuestBook(NetheriteQuestSettings.defaults());
         book.addPendingSoul(player, "sahur", "Sahur", 2);
