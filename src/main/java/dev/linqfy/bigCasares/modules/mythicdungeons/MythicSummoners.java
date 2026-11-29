@@ -32,7 +32,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -50,17 +49,27 @@ final class MythicSummoners implements Listener {
     private final DungeonBossRegistry summons;
     private final Logger logger;
     private final NamespacedKey moduleRecipe;
-    private final Consumer<DungeonBossRegistry.Summon> summoned;
+    private final SummonEscrow escrow;
 
     /**
      * @param moduleRecipe la clave de la receta propia del modulo (cuatro items del material de los fragmentos), la
      *                     que deja craftear aunque la receta exacta del catalogo no reconozca los fragmentos
      */
+    /** La garantia del Invocador gastado (la implementa {@link MythicDeliveries}). */
+    interface SummonEscrow {
+
+        /** Guarda la garantia de la invocacion; devuelve el id de su recibo si hay a quien devolverle el Invocador. */
+        Optional<UUID> hold(DungeonBossRegistry.Summon summon);
+
+        /** El Invocador ya se desconto del inventario: guarda el recibo junto con ese inventario. */
+        void debited(Player player, UUID receipt);
+    }
+
     MythicSummoners(CustomItemRegistry items, DungeonLocator locator, MythicDungeonSettings settings,
                     MythicBossHost bosses, DungeonBossRegistry summons, Logger logger, NamespacedKey moduleRecipe,
-                    Consumer<DungeonBossRegistry.Summon> summoned) {
+                    SummonEscrow escrow) {
         this.moduleRecipe = moduleRecipe;
-        this.summoned = Objects.requireNonNull(summoned, "summoned");
+        this.escrow = Objects.requireNonNull(escrow, "escrow");
         this.items = items;
         this.locator = locator;
         this.settings = settings;
@@ -115,10 +124,12 @@ final class MythicSummoners implements Listener {
             spawn.getWorld().getName(), spawn.getX(), spawn.getY(), spawn.getZ(),
             player.getGameMode() != GameMode.CREATIVE ? player.getUniqueId() : null);
         summons.remember(dungeon.get().key(), record);
-        // en garantia antes de gastarlo: si el servidor se cae en plena pelea, vuelve al reiniciar
-        summoned.accept(record);
+        // en garantia antes de gastarlo; despues del debito se guarda su recibo con el inventario del jugador, asi
+        // tras un crash solo se devuelve si el inventario sin el Invocador llego a guardarse
+        Optional<UUID> receipt = escrow.hold(record);
         if (player.getGameMode() != GameMode.CREATIVE) {
             item.setAmount(item.getAmount() - 1);
+            receipt.ifPresent(id -> escrow.debited(player, id));
         }
         player.sendMessage(outcome.message());
         spawn.getWorld().spawnParticle(Particle.SCULK_SOUL, spawn, 80, 1.0, 1.5, 1.0, 0.05);

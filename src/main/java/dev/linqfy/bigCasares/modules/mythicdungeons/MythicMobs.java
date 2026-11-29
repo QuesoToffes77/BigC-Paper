@@ -50,7 +50,6 @@ import org.bukkit.potion.PotionEffectType;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -233,18 +232,32 @@ public final class MythicMobs implements Listener {
             return;
         }
         runs++;
-        Iterator<Map.Entry<UUID, Tracked>> iterator = tracked.entrySet().iterator();
-        while (iterator.hasNext()) {
-            Tracked mob = iterator.next().getValue();
-            if (!mob.entity.isValid() || mob.entity.isDead()) {
-                iterator.remove();
-                continue;
-            }
+        // una conducta puede invocar crias (Hel, el Señor de Xibalbá) o hacer morir a otro mob en plena pasada
+        sweep(tracked, mob -> mob.entity.isValid() && !mob.entity.isDead(), mob -> {
             try {
                 behaviours.tick(mob, runs);
             } catch (RuntimeException failure) {
                 logger.warning("[Mazmorras] Fallo la conducta de " + mob.type.id() + ": " + failure);
             }
+        });
+    }
+
+    /**
+     * Recorre una copia estable del mapa: lo que {@code visit} agrega se atiende en la proxima pasada, una entrada que
+     * se saco o se reemplazo durante la pasada se saltea, y las que no estan {@code alive} se sacan.
+     */
+    static <K, V> void sweep(Map<K, V> map, Predicate<V> alive, Consumer<V> visit) {
+        for (Map.Entry<K, V> entry : List.copyOf(map.entrySet())) {
+            K key = entry.getKey();
+            V value = entry.getValue();
+            if (map.get(key) != value) {
+                continue;
+            }
+            if (!alive.test(value)) {
+                map.remove(key, value);
+                continue;
+            }
+            visit.accept(value);
         }
     }
 

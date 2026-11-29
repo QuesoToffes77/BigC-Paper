@@ -7,12 +7,14 @@ import org.bukkit.block.data.BlockData;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
-import java.nio.file.AtomicMoveNotSupportedException;
+import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -31,8 +33,10 @@ import java.util.logging.Logger;
  * ({@link #restoreAll()}, which also runs on plugin disable). The journal is mirrored to
  * {@code plugins/BigCasares/mythicdungeons/pachamama-blocks-<boss>.txt} before the blocks change, so after a crash
  * {@link #recoverOrphans} (at module enable through {@link PachamamaEncounter#recoverOrphans}, and at the start of
- * every Pachamama fight) puts back whatever is still one of our blocks. Blocks are changed without physics, so
- * water never spreads; removing water with physics dries any that leaked.
+ * every Pachamama fight) puts back whatever is still one of our blocks. Blocks put back stay in the file until a
+ * later server process confirms them, since a crash before the next world save would load the fight's blocks
+ * again. Blocks are changed without physics, so water never spreads; removing water with physics dries any that
+ * leaked.
  */
 final class PachamamaFloor {
 
@@ -48,7 +52,15 @@ final class PachamamaFloor {
     private final Logger logger;
     private final UUID bossId;
     private final Map<Block, Change> journal = new LinkedHashMap<>();
+    /**
+     * Blocks already put back in memory: they stay in the journal file because a crash before the next world save
+     * would load the fight's blocks again. Only a later server process can drop them ({@link #recoverOrphans}).
+     */
+    private final Map<Block, Change> settled = new LinkedHashMap<>();
     private boolean closed;
+    /** When this server process started: journals written since then may describe chunks not saved yet. */
+    private static final Instant PROCESS_START =
+        Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime());
 
     PachamamaFloor(JavaPlugin plugin, UUID bossId) {
         this(file(plugin, bossId), plugin.getLogger(), bossId);
@@ -79,7 +91,7 @@ final class PachamamaFloor {
             BlockData original = previous != null ? previous.original() : block.getBlockData();
             next.put(block, new Change(entry.getValue().getMaterial(), original));
         }
-        if (!persist(next)) {
+        if (!persist(union(next))) {
             return false;
         }
         journal.clear();
@@ -105,12 +117,20 @@ final class PachamamaFloor {
             Change change = journal.remove(block);
             if (change != null) {
                 put(block, change);
+                settled.putIfAbsent(block, change);
             }
         }
-        persist(journal);
+        persist(union(journal));
     }
 
-    /** Puts back every journaled block and deletes the journal file; idempotent. */
+    /** The file keeps what is still changed and what was put back but may not be saved yet. */
+    private Map<Block, Change> union(Map<Block, Change> live) {
+        Map<Block, Change> all = new LinkedHashMap<>(settled);
+        all.putAll(live);
+        return all;
+    }
+
+    /** Puts back every journaled block; the journal file stays until a later start confirms it; idempotent. */
     void restoreAll() {
         if (closed) {
             return;
@@ -120,13 +140,11 @@ final class PachamamaFloor {
         for (int index = entries.size() - 1; index >= 0; index--) {
             put(entries.get(index).getKey(), entries.get(index).getValue());
         }
-        journal.clear();
-        try {
-            Files.deleteIfExists(path);
-        } catch (IOException failure) {
-            logger.log(Level.WARNING, "[Mazmorras] Pachamama: no se pudo borrar el diario de bloques",
-                failure);
+        for (Map.Entry<Block, Change> entry : journal.entrySet()) {
+            settled.putIfAbsent(entry.getKey(), entry.getValue());
         }
+        journal.clear();
+        persist(union(journal));
         LIVE.remove(bossId);
     }
 
@@ -182,9 +200,9 @@ final class PachamamaFloor {
     }
 
     /**
-     * Puts back the blocks of fights that did not end cleanly (a crash): only journals of a Pachamama that is not
-     * alive in this run, and only blocks that are still what the fight placed. A journal naming an unloaded world is
-     * kept for later.
+     * Puts back the blocks of fights that are not alive in this run: only blocks that are still what the fight placed.
+     * A journal is deleted only when it was written by an earlier server process (whose chunks were read back from
+     * disk), all its worlds are loaded and nothing was left to put back; otherwise it is kept for a later start.
      */
     static void recoverOrphans(JavaPlugin plugin) {
         Path dir = plugin.getDataFolder().toPath().resolve(FOLDER);
@@ -198,7 +216,8 @@ final class PachamamaFloor {
                 if (LIVE.stream().anyMatch(live -> live.toString().equals(id))) {
                     continue;
                 }
-                if (restoreFile(plugin, path)) {
+                Instant written = Files.getLastModifiedTime(path).toInstant();
+                if (restoreFile(plugin, path) && written.isBefore(PROCESS_START)) {
                     Files.deleteIfExists(path);
                 }
             }
@@ -208,6 +227,7 @@ final class PachamamaFloor {
         }
     }
 
+    /** Whether the journal is fully reconciled: every world loaded and no block still left as the fight placed it. */
     private static boolean restoreFile(JavaPlugin plugin, Path path) throws IOException {
         int restored = 0;
         boolean complete = true;
@@ -237,6 +257,6 @@ final class PachamamaFloor {
             plugin.getLogger().info("[Mazmorras] Pachamama: se restauraron " + restored
                 + " bloques de una pelea vieja.");
         }
-        return complete;
+        return complete && restored == 0;
     }
 }

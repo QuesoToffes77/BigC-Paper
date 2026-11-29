@@ -74,7 +74,27 @@ class PachamamaFloorTest {
         assertEquals("world 0 64 0 BLUE_CONCRETE minecraft:stone\n", Files.readString(journal, StandardCharsets.UTF_8));
         assertFalse(Files.exists(journal.resolveSibling("journal.txt.tmp")));
         floor.restoreAll();
-        assertFalse(Files.exists(journal));
+        // el bloque volvio en memoria, pero el diario queda hasta que un reinicio confirme el guardado del chunk
+        assertEquals(Material.STONE, block.type);
+        assertEquals("world 0 64 0 BLUE_CONCRETE minecraft:stone\n", Files.readString(journal, StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void aRoundRestoreKeepsItsBlocksInTheJournalUntilALaterStart() throws IOException {
+        Path journal = dir.resolve("mythicdungeons").resolve("journal.txt");
+        PachamamaFloor floor = floor(journal);
+        FakeBlock painted = new FakeBlock(0, Material.STONE);
+        FakeBlock still = new FakeBlock(1, Material.STONE);
+        assertTrue(floor.change(Map.of(painted.block, data(Material.YELLOW_CONCRETE),
+            still.block, data(Material.YELLOW_CONCRETE))));
+
+        floor.restore(List.of(painted.block));
+
+        assertEquals(Material.STONE, painted.type);
+        String text = Files.readString(journal, StandardCharsets.UTF_8);
+        assertTrue(text.contains("world 0 64 0 YELLOW_CONCRETE"), text);
+        assertTrue(text.contains("world 1 64 0 YELLOW_CONCRETE"), text);
+        floor.restoreAll();
     }
 
     @Test

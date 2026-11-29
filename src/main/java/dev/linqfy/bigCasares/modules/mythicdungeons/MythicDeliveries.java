@@ -1,6 +1,8 @@
 package dev.linqfy.bigCasares.modules.mythicdungeons;
 
+import dev.linqfy.bigCasares.module.runtime.PlayerDataCheckpoint;
 import dev.linqfy.bigCasares.modules.auth.AuthReadyEvent;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Server;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -9,14 +11,18 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
@@ -26,7 +32,11 @@ import java.util.logging.Logger;
  * modulo (duelos, arenas de staff): {@code ready}. Lo guardado se reintenta al entrar, al loguearse, al reaparecer y
  * cada pocos segundos para los conectados. Con el inventario lleno lo que no entra cae a sus pies.
  */
-final class MythicDeliveries implements Listener {
+final class MythicDeliveries implements Listener, MythicSummoners.SummonEscrow {
+
+    /** Recibos de los Invocadores descontados, guardados con el inventario del jugador (los ultimos 16). */
+    static final NamespacedKey DEBITS = new NamespacedKey("bigcasares", "mythic_summoner_debits");
+    private static final int KEPT_RECEIPTS = 16;
 
     private final Server server;
     private final MythicPendingDeliveries pending;
@@ -44,9 +54,35 @@ final class MythicDeliveries implements Listener {
     }
 
     /** Guarda en garantia el Invocador de una pelea recien invocada (ver {@link MythicPendingDeliveries#escrow}). */
-    void escrowSummoner(DungeonBossRegistry.Summon summon) {
-        summon.summoner().ifPresent(player -> pending.escrow(summon.bossInstanceId(),
-            MythicPendingDeliveries.Delivery.summoner(player, summon.culture())));
+    @Override
+    public Optional<UUID> hold(DungeonBossRegistry.Summon summon) {
+        return summon.summoner().map(player -> {
+            MythicPendingDeliveries.Delivery held = MythicPendingDeliveries.Delivery.summoner(player, summon.culture());
+            pending.escrow(summon.bossInstanceId(), held);
+            return held.id();
+        });
+    }
+
+    @Override
+    public void debited(Player player, UUID receipt) {
+        List<String> receipts = new ArrayList<>(receipts(player));
+        receipts.add(receipt.toString());
+        while (receipts.size() > KEPT_RECEIPTS) {
+            receipts.removeFirst();
+        }
+        try {
+            PlayerDataCheckpoint.save(player, DEBITS, String.join(",", receipts));
+        } catch (IOException failure) {
+            // sin recibo, tras un crash la garantia se descarta: puede perderse un Invocador, nunca duplicarse
+            logger.log(Level.WARNING, "[Mazmorras] No se pudo guardar el recibo del Invocador de "
+                + player.getName(), failure);
+        }
+    }
+
+    /** Los recibos que trae el inventario guardado del jugador. */
+    static List<String> receipts(Player player) {
+        String raw = player.getPersistentDataContainer().get(DEBITS, PersistentDataType.STRING);
+        return raw == null || raw.isBlank() ? List.of() : List.of(raw.split(","));
     }
 
     /** Termina la garantia: sin derrota el Invocador vuelve a quien lo uso; con derrota se descarta. */
@@ -67,7 +103,14 @@ final class MythicDeliveries implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
-        claim(event.getPlayer());
+        Player player = event.getPlayer();
+        // las garantias de una pelea cortada por un crash: el inventario recien leido del disco dice si el debito se guardo
+        int returned = pending.reconcile(player.getUniqueId(), new HashSet<>(receipts(player)));
+        if (returned > 0) {
+            logger.info("[Mazmorras] Una pelea de " + player.getName() + " quedo cortada por un reinicio: "
+                + returned + " Invocador(es) vuelven.");
+        }
+        claim(player);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

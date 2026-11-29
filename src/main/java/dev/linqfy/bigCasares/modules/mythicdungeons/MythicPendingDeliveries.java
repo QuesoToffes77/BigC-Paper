@@ -11,12 +11,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -68,6 +70,11 @@ final class MythicPendingDeliveries {
      * los que quedaron (un crash en plena pelea) pasan a ser entregas normales.
      */
     private final Map<UUID, Delivery> escrow = new LinkedHashMap<>();
+    /**
+     * Garantias de una corrida anterior (un crash): no se sabe si el inventario sin el Invocador llego a guardarse.
+     * Se resuelven cuando su jugador entra ({@link #reconcile}), con el recibo que se guardo junto con el debito.
+     */
+    private final Set<UUID> orphans = new HashSet<>();
 
     MythicPendingDeliveries(Path file, Logger logger) {
         this.file = Objects.requireNonNull(file, "file").toAbsolutePath().normalize();
@@ -91,9 +98,37 @@ final class MythicPendingDeliveries {
     synchronized Optional<Delivery> settle(UUID bossInstanceId) {
         Delivery held = escrow.remove(bossInstanceId);
         if (held != null) {
+            orphans.remove(bossInstanceId);
             persist();
         }
         return Optional.ofNullable(held);
+    }
+
+    /**
+     * Resuelve las garantias huerfanas de un jugador que acaba de entrar. {@code receipts} son los recibos de debito
+     * que trae su inventario guardado: si el de una garantia esta, el inventario sin el Invocador se guardo y se le
+     * devuelve; si no, el inventario guardado todavia lo tiene y la garantia se descarta. Devuelve cuantas se devolvieron.
+     */
+    synchronized int reconcile(UUID playerId, Set<String> receipts) {
+        int returned = 0;
+        boolean changed = false;
+        for (UUID boss : List.copyOf(orphans)) {
+            Delivery held = escrow.get(boss);
+            if (held == null || !held.playerId().equals(playerId)) {
+                continue;
+            }
+            escrow.remove(boss);
+            orphans.remove(boss);
+            changed = true;
+            if (receipts.contains(held.id().toString())) {
+                pending.put(held.id(), held);
+                returned++;
+            }
+        }
+        if (changed) {
+            persist();
+        }
+        return returned;
     }
 
     synchronized int escrowed() {
@@ -108,12 +143,20 @@ final class MythicPendingDeliveries {
         return pending.size();
     }
 
-    /** Saca la entrega para darla; {@code true} solo la primera vez (quien recibe {@code true} la entrega). */
+    /**
+     * Saca la entrega para darla; {@code true} solo la primera vez (quien recibe {@code true} la entrega). Si no se
+     * pudo guardar la baja, la entrega vuelve a quedar pendiente y devuelve {@code false}: darla igual la repetiria
+     * despues de un reinicio, porque el archivo todavia la tiene.
+     */
     synchronized boolean take(UUID deliveryId) {
-        if (pending.remove(deliveryId) == null) {
+        Delivery removed = pending.remove(deliveryId);
+        if (removed == null) {
             return false;
         }
-        persist();
+        if (!persist()) {
+            pending.put(deliveryId, removed);
+            return false;
+        }
         return true;
     }
 
@@ -122,7 +165,6 @@ final class MythicPendingDeliveries {
             return;
         }
         YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file.toFile());
-        boolean released = false;
         ConfigurationSection held = yaml.getConfigurationSection("escrow");
         if (held != null) {
             for (String rawBoss : held.getKeys(false)) {
@@ -130,8 +172,10 @@ final class MythicPendingDeliveries {
                 try {
                     String rawId = Objects.requireNonNull(Objects.requireNonNull(section, "section").getString("id"), "id");
                     Delivery delivery = read(UUID.fromString(rawId), section);
-                    pending.put(delivery.id(), delivery);
-                    released = true;
+                    UUID boss = UUID.fromString(rawBoss);
+                    escrow.put(boss, delivery);
+                    orphans.add(boss); // ningun jefe sobrevive a un reinicio
+
                 } catch (RuntimeException invalid) {
                     logger.warning("[Mazmorras] Invocador en garantia invalido en " + FILE + " (" + rawBoss + "): "
                         + invalid.getMessage());
@@ -141,10 +185,6 @@ final class MythicPendingDeliveries {
         ConfigurationSection root = yaml.getConfigurationSection("pending");
         if (root != null) {
             readPending(root);
-        }
-        if (released) {
-            logger.info("[Mazmorras] Una pelea quedo cortada por un reinicio: su Invocador vuelve a quien lo uso.");
-            persist();
         }
     }
 
@@ -176,7 +216,8 @@ final class MythicPendingDeliveries {
         return new Delivery(id, player, kind, culture, section.getInt("placement"), section.getInt("xp"), items);
     }
 
-    private void persist() {
+    /** Guarda todo el estado (cada escritura es completa: una que falla se corrige con la siguiente). */
+    private boolean persist() {
         YamlConfiguration yaml = new YamlConfiguration();
         for (Map.Entry<UUID, Delivery> held : escrow.entrySet()) {
             write(yaml, "escrow." + held.getKey(), held.getValue());
@@ -185,7 +226,7 @@ final class MythicPendingDeliveries {
         for (Delivery delivery : pending.values()) {
             write(yaml, "pending." + delivery.id(), delivery);
         }
-        save(yaml);
+        return save(yaml);
     }
 
     private static void write(YamlConfiguration yaml, String path, Delivery delivery) {
@@ -200,7 +241,7 @@ final class MythicPendingDeliveries {
         }
     }
 
-    private void save(YamlConfiguration yaml) {
+    private boolean save(YamlConfiguration yaml) {
         try {
             Path parent = file.getParent();
             if (parent != null) {
@@ -213,9 +254,10 @@ final class MythicPendingDeliveries {
             } catch (AtomicMoveNotSupportedException unsupported) {
                 Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
             }
+            return true;
         } catch (IOException failure) {
-            // queda en memoria: se entrega igual mientras el servidor siga prendido
             logger.log(Level.WARNING, "[Mazmorras] No se pudieron guardar las entregas pendientes en " + file, failure);
+            return false;
         }
     }
 }

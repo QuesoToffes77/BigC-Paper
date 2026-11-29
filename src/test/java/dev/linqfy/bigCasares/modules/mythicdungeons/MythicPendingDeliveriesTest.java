@@ -7,6 +7,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Logger;
 
@@ -70,12 +71,54 @@ class MythicPendingDeliveriesTest {
         assertTrue(store.settle(removedBoss).isPresent());
         assertTrue(store.settle(removedBoss).isEmpty());
 
-        // crash: nadie llamo settle; al arrancar de nuevo el Invocador queda para entregar, una sola vez
+        // crash: nadie llamo settle; la garantia espera a que el jugador entre con su inventario guardado
         MythicPendingDeliveries restarted = new MythicPendingDeliveries(file, LOGGER);
+        assertTrue(restarted.pending(player).isEmpty());
+        assertEquals(1, restarted.escrowed());
+        // otro jugador no la resuelve
+        assertEquals(0, restarted.reconcile(UUID.randomUUID(), Set.of(crashed.id().toString())));
+        // su inventario guardado trae el recibo del debito: el Invocador vuelve, una sola vez
+        assertEquals(1, restarted.reconcile(player, Set.of(crashed.id().toString())));
         assertEquals(List.of(crashed), restarted.pending(player));
         assertEquals(0, restarted.escrowed());
         assertTrue(restarted.take(crashed.id()));
         assertTrue(new MythicPendingDeliveries(file, LOGGER).pending(player).isEmpty());
+    }
+
+    @Test
+    void aTakeThatCannotBeSavedDoesNotAuthoriseTheDelivery() throws Exception {
+        Path file = folder.resolve(MythicPendingDeliveries.FILE);
+        UUID player = UUID.randomUUID();
+        MythicPendingDeliveries store = new MythicPendingDeliveries(file, LOGGER);
+        MythicPendingDeliveries.Delivery summoner = MythicPendingDeliveries.Delivery.summoner(player,
+            MythicCulture.GREEK);
+        store.add(summoner);
+        // el archivo deja de poder reemplazarse (un directorio con contenido en su lugar)
+        Files.delete(file);
+        Files.createDirectories(file.resolve("blocked"));
+
+        assertFalse(store.take(summoner.id()));
+        assertEquals(List.of(summoner), store.pending(player));
+
+        // cuando se puede guardar otra vez, la entrega sale una sola vez
+        Files.delete(file.resolve("blocked"));
+        Files.delete(file);
+        assertTrue(store.take(summoner.id()));
+        assertFalse(store.take(summoner.id()));
+    }
+
+    @Test
+    void aCrashBeforeTheDebitWasSavedDoesNotReturnTheSummoner() {
+        Path file = folder.resolve(MythicPendingDeliveries.FILE);
+        UUID player = UUID.randomUUID();
+        MythicPendingDeliveries store = new MythicPendingDeliveries(file, LOGGER);
+        store.escrow(UUID.randomUUID(), MythicPendingDeliveries.Delivery.summoner(player, MythicCulture.NORSE));
+
+        // el inventario guardado no tiene el recibo: todavia tiene el Invocador, no se devuelve otro
+        MythicPendingDeliveries restarted = new MythicPendingDeliveries(file, LOGGER);
+        assertEquals(0, restarted.reconcile(player, Set.of("otro-recibo")));
+        assertTrue(restarted.pending(player).isEmpty());
+        assertEquals(0, new MythicPendingDeliveries(file, LOGGER).escrowed());
     }
 
     @Test

@@ -144,7 +144,7 @@ public final class MythicDungeonsModule implements PluginModule {
         registrations.scheduleRepeating("mythic-deliveries-retry", ownedDeliveries::retryOnline, 100L, 100L);
         registrations.registerListener("mythic-deliveries", ownedDeliveries);
         registrations.registerListener("mythic-summoners", new MythicSummoners(customItems, ownedLocator, settings,
-            host, summons, plugin.getLogger(), summonerRecipe, ownedDeliveries::escrowSummoner));
+            host, summons, plugin.getLogger(), summonerRecipe, ownedDeliveries));
         registerSummonerRecipe(registrations, summonerRecipe);
         registrations.registerListener("mythic-guitar",
             new MandingaGuitarListener(plugin, customItems, scheduler));
