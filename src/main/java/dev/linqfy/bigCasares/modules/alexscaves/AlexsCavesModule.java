@@ -137,6 +137,10 @@ public final class AlexsCavesModule implements PluginModule {
         registrations.bindCommand("alexs-caves-command", pluginCommand, command, command);
         ownedRuntime.start(registrations, installer);
         AlexsCavesGeyserMappings.install(plugin);
+        Runnable geyserBlocks = AlexsCavesGeyserMappings.registerBlocks(plugin);
+        if (geyserBlocks != null) {
+            scope.register("alexs-caves-geyser-blocks", geyserBlocks::run);
+        }
         plugin.getLogger().info("[AlexsCaves] Módulo habilitado. Créditos: /alexscaves creditos");
     }
 

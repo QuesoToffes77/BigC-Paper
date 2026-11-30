@@ -42,6 +42,8 @@ public final class BossIntegrationListener implements Listener {
     private final Plugin plugin;
     private final List<PlacementReward> rewards;
     private final IntegrationSettings settings;
+    /** The bosses' souls, or null outside BigCasares (tests). */
+    private final BossSouls souls;
     private final NamespacedKey fightKey;
     private final NamespacedKey ownerKey;
     /** Health of the boss being hit, read before any boss logic changes it (events run one at a time). */
@@ -49,6 +51,12 @@ public final class BossIntegrationListener implements Listener {
     private double stashedHealth;
 
     public BossIntegrationListener(ModMobService mobs, List<PlacementReward> rewards, IntegrationSettings settings) {
+        this(mobs, rewards, settings, null);
+    }
+
+    public BossIntegrationListener(ModMobService mobs, List<PlacementReward> rewards, IntegrationSettings settings,
+                                   BossSouls souls) {
+        this.souls = souls;
         this.mobs = mobs;
         this.plugin = mobs.plugin();
         this.rewards = List.copyOf(rewards);
@@ -124,6 +132,14 @@ public final class BossIntegrationListener implements Listener {
                     plugin.getLogger().warning("[AlexsCaves] No se pudo dar el premio de " + id.get() + " puesto "
                         + standing.placement() + ": " + failure.getMessage());
                 }
+            }
+        }
+        if (souls != null) {
+            // The top three get the boss's soul, once per player and boss.
+            try {
+                souls.award(id.get(), table);
+            } catch (RuntimeException failure) {
+                plugin.getLogger().warning("[AlexsCaves] No se pudo dar el alma de " + id.get() + ": " + failure.getMessage());
             }
         }
     }

@@ -4,6 +4,7 @@ import org.bukkit.plugin.Plugin;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -19,7 +20,9 @@ import java.util.logging.Logger;
  * at startup, so changes need a restart.
  */
 final class AlexsCavesGeyserMappings {
-    static final List<String> FILES = List.of("alexscaves-items.json", "alexscaves-blocks.json");
+    static final List<String> FILES = List.of("alexscaves-items.json", "alexscaves-blocks.json",
+        "alexscaves-souls.json");
+    static final String BLOCKS = "alexscaves-blocks.json";
     private static final String GEYSER = "Geyser-Spigot";
 
     private AlexsCavesGeyserMappings() {
@@ -37,7 +40,13 @@ final class AlexsCavesGeyserMappings {
                 if (input == null) {
                     throw new IllegalStateException("Falta alexscaves/geyser/" + file + " en el JAR");
                 }
-                changed |= write(folder.resolve(file), input.readAllBytes());
+                byte[] bytes = input.readAllBytes();
+                if (BLOCKS.equals(file)) {
+                    // The note block states go through Geyser's API instead (NoteBlockOverrides).
+                    bytes = NoteBlockOverrides.withoutNoteBlocks(new String(bytes, StandardCharsets.UTF_8))
+                        .getBytes(StandardCharsets.UTF_8);
+                }
+                changed |= write(folder.resolve(file), bytes);
             } catch (IOException exception) {
                 plugin.getLogger().warning("[AlexsCaves] No se pudo instalar el mapeo de Geyser " + file + ": " + exception.getMessage());
             }
@@ -46,6 +55,33 @@ final class AlexsCavesGeyserMappings {
             plugin.getLogger().warning("[AlexsCaves] Mapeos de Geyser actualizados: reiniciá el servidor para que Bedrock los vea.");
         }
         return changed;
+    }
+
+    /**
+     * Registers the module's note block states with Geyser's API (when Geyser is on this server); returns what
+     * unregisters them, or null. Geyser reads them when it starts, after the plugins have enabled.
+     */
+    static Runnable registerBlocks(Plugin plugin) {
+        if (mappingsFolder(plugin) == null) {
+            return null;
+        }
+        try (InputStream input = plugin.getResource("alexscaves/geyser/" + BLOCKS)) {
+            if (input == null) {
+                return null;
+            }
+            List<NoteBlockOverrides.Override> overrides =
+                NoteBlockOverrides.parse(new String(input.readAllBytes(), StandardCharsets.UTF_8));
+            return subscribe(plugin, overrides);
+        } catch (IOException | RuntimeException | LinkageError failure) {
+            plugin.getLogger().warning("[AlexsCaves] Bedrock: no se pudieron registrar los bloques en Geyser: " + failure);
+            return null;
+        }
+    }
+
+    /** Kept apart so the Geyser API classes load only here, with Geyser present. */
+    private static Runnable subscribe(Plugin plugin, List<NoteBlockOverrides.Override> overrides) {
+        AlexsCavesGeyserBlocks blocks = new AlexsCavesGeyserBlocks(overrides, plugin.getLogger());
+        return blocks::close;
     }
 
     static void uninstall(Plugin plugin) {
