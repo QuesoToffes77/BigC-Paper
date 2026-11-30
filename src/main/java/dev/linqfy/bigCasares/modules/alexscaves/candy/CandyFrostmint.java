@@ -237,11 +237,17 @@ public final class CandyFrostmint implements Listener, Runnable {
 
     // --- placing ---------------------------------------------------------------------------------------------
 
-    @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGH)
+    /**
+     * Not skipped when cancelled: the module itself denies using its blocks (NoteBlockListener, LOW), which marks the
+     * event cancelled. What counts is the item use, read before this handler cancels anything: a protection that
+     * cancels the interaction denies it too.
+     */
+    @EventHandler(ignoreCancelled = false, priority = EventPriority.HIGH)
     public void onUse(PlayerInteractEvent event) {
         ItemStack item = event.getItem();
         Block clicked = event.getClickedBlock();
-        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || item == null || clicked == null || !isFrostmintItem(item)) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || item == null || clicked == null || !isFrostmintItem(item)
+            || event.useItemInHand() == Event.Result.DENY) {
             return;
         }
         BlockFace face = event.getBlockFace();
@@ -267,10 +273,13 @@ public final class CandyFrostmint implements Listener, Runnable {
         upperHalf.put(player.getUniqueId(), FrostmintRules.upperHalf(faceUp, faceDown, height));
     }
 
-    /** Whether the player may turn the slab into a double: not in adventure or spectator, and protections agree. */
+    /**
+     * Whether the player may turn the slab into a double: not in adventure or spectator, and protections agree. The
+     * item use was checked before the merge cancelled the event (that cancel denies it too).
+     */
     private static boolean mayPlace(Player player, Block clicked, PlayerInteractEvent use) {
         GameMode mode = player.getGameMode();
-        if (mode == GameMode.ADVENTURE || mode == GameMode.SPECTATOR || use.useItemInHand() == Event.Result.DENY) {
+        if (mode == GameMode.ADVENTURE || mode == GameMode.SPECTATOR) {
             return false;
         }
         // Other listeners of the module may rewrite the block while handling the event: it is put back as it was.

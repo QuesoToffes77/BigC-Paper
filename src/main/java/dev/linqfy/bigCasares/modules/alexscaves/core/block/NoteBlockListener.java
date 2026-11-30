@@ -101,11 +101,16 @@ public final class NoteBlockListener implements Listener {
         }
     }
 
-    /** The top half of a two-block plant goes in only when no later handler cancelled the placement. */
+    /**
+     * The top half of a two-block plant goes in only when no later handler cancelled the placement. Checked by the
+     * module block now standing there, not by material: {@link #onPlace} may have turned the note block into a
+     * tripwire or chorus plant state.
+     */
     @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
     public void onPlaceFinal(BlockPlaceEvent event) {
         Block block = event.getBlockPlaced();
-        if (block.getType() == Material.NOTE_BLOCK && moduleBlock(event.getItemInHand()).isPresent()) {
+        Optional<String> blockId = moduleBlock(event.getItemInHand());
+        if (blockId.isPresent() && blocks.placedAt(block).filter(placed -> placed.blockId().equals(blockId.get())).isPresent()) {
             blocks.placeUpperHalf(block);
         }
     }

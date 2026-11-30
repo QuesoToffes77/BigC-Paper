@@ -503,8 +503,9 @@ public final class NuclearExplosion implements Runnable {
                 entity.damage(damage, mobs.damageTypes().source(ModDamageTypes.NUKE));
                 landed = DamageProbe.landed(before, DamageProbe.pool(entity), entity.isDead());
             }
+            // A hit a protection cancelled does not fling either (only a landed hit pushes).
             Vector away = entity.getLocation().toVector().subtract(center.toVector()).add(new Vector(0, 0.3, 0));
-            if (away.lengthSquared() > 1.0E-6) {
+            if (landed && away.lengthSquared() > 1.0E-6) {
                 entity.setVelocity(away.normalize().multiply(Math.min(NukeMath.MAX_FLING, damage * 0.1F * playerFling)));
             }
             if (landed && (!NukeMath.RESISTS_RADIATION.contains(id) || "alexscaves:tremorzilla".equals(id))) {
