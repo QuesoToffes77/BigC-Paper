@@ -35,6 +35,7 @@ import org.joml.Vector3f;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -57,6 +58,11 @@ final class EyeBoss {
     private static final List<String> FAREWELL = List.of(
             "Nos volveremos a ver,", "ya que mente tienen todos,", "pero sueños no tiene cualquiera,",
             "nos veremos allí afuera.");
+    /** El alma de este boss (ver el modulo de misiones de netherita) y su dibujo propio en el resource pack. */
+    static final String SOUL_ID = "ojo-del-sueno";
+    static final String SOUL_NAME = "Ojo del Sueño";
+    static final String SOUL_MODEL = "alma_ojo";
+
     /** Le gano al ojo y todavia no se desperto (sobrevive a desconexiones y reinicios). */
     static final NamespacedKey WAKE_PENDING = new NamespacedKey("caichet", "dream_wake_pending");
 
@@ -289,6 +295,11 @@ final class EyeBoss {
             owner.playSound(pos, Sound.ENTITY_PHANTOM_DEATH, 1.5f, 0.5f);
             // la victoria queda anotada ya: la despedida es solo para mirar
             owner.getPersistentDataContainer().set(WAKE_PENDING, PersistentDataType.BYTE, (byte) 1);
+            // el premio: los Pantalones del Ojo (si no entran, se dan al despertar, ya afuera del Sueño) y su alma de
+            // boss, que reparte el modulo de misiones de netherita como la de los demas bosses
+            EyePants.award(owner);
+            owner.sendMessage(Component.text("Conseguiste los Pantalones del Ojo.", NamedTextColor.LIGHT_PURPLE));
+            CaiChetRuntime.plugin().awardBossSouls(SOUL_ID, SOUL_NAME, Map.of(owner.getUniqueId(), (double) hits));
             setState(State.DYING);
         } else if (state == State.SWOOP) {
             setState(State.HOVER); // sube enseguida
@@ -322,6 +333,7 @@ final class EyeBoss {
         World overworld = Bukkit.getWorlds().getFirst();
         Location bed = player.getRespawnLocation();
         player.teleport(bed != null && bed.getWorld().equals(overworld) ? bed : overworld.getSpawnLocation());
+        EyePants.deliverPending(player);
         if (!CaiChetRuntime.active()) {
             return; // apagando el servidor: se despierta sin las frases
         }

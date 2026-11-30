@@ -26,7 +26,7 @@ class GeyserCaiChetItemsTest {
     @Test
     void everyCaiChetItemBecomesABedrockItemOnTopOfItsVanillaItem() {
         List<GeyserCustomItemDefinition> definitions = GeyserCaiChetItems.definitions(CaiChetBedrockItems.all());
-        assertEquals(6, definitions.size());
+        assertEquals(8, definitions.size());
         for (GeyserCustomItemDefinition definition : definitions) {
             assertTrue(definition.javaBaseIdentifier().startsWith("minecraft:"), definition.javaBaseIdentifier());
             assertTrue(definition.javaModelIdentifier().startsWith("caichet:"), definition.javaModelIdentifier());
@@ -34,7 +34,7 @@ class GeyserCaiChetItemsTest {
             assertFalse(definition.bedrockIdentifier().startsWith("minecraft:"), "Geyser rejects minecraft: ids");
         }
         assertEquals(List.of("minecraft:stick", "minecraft:paper", "minecraft:paper", "minecraft:paper",
-                "minecraft:clock", "minecraft:paper"),
+                "minecraft:clock", "minecraft:paper", "minecraft:paper", "minecraft:echo_shard"),
             definitions.stream().map(GeyserCustomItemDefinition::javaBaseIdentifier).toList());
     }
 

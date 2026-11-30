@@ -98,6 +98,10 @@ public final class EyeBossManager implements Listener, Runnable {
     }
 
     private void settlePending(Player player) {
+        if (!DreamWorld.isDream(player.getWorld())) {
+            // ya esta afuera: los pantalones que no habian entrado se entregan aca
+            EyePants.deliverPending(player);
+        }
         if (!player.getPersistentDataContainer().has(EyeBoss.WAKE_PENDING, PersistentDataType.BYTE)) {
             return;
         }
