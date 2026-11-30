@@ -6,6 +6,7 @@ import kr.toxicity.model.api.bukkit.platform.BukkitAdapter;
 import kr.toxicity.model.api.data.renderer.ModelRenderer;
 import kr.toxicity.model.api.platform.PlatformPlayer;
 import kr.toxicity.model.api.tracker.EntityTracker;
+import dev.linqfy.bigCasares.modules.toffy.ToffyBossGear;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
@@ -189,6 +190,7 @@ final class MutangoFights implements Listener {
                 entity.getPersistentDataContainer().set(keys.model, PersistentDataType.STRING, model);
                 entity.getPersistentDataContainer().set(keys.fight, PersistentDataType.STRING, fight.id.toString());
                 entity.getPersistentDataContainer().set(keys.level, PersistentDataType.INTEGER, level);
+                entity.getPersistentDataContainer().set(keys.gear, PersistentDataType.DOUBLE, fight.difficulty.gear());
                 entity.getPersistentDataContainer().set(keys.fighters, PersistentDataType.STRING, fightersOf(fight));
                 entity.getPersistentDataContainer().set(keys.phase, PersistentDataType.INTEGER, 1);
                 MutangoCombat.armor(entity, level);
@@ -224,6 +226,7 @@ final class MutangoFights implements Listener {
             entity.getPersistentDataContainer().set(keys.fight, PersistentDataType.STRING, fight.id.toString());
             entity.getPersistentDataContainer().set(keys.level, PersistentDataType.INTEGER,
                 fight.difficulty.level());
+            entity.getPersistentDataContainer().set(keys.gear, PersistentDataType.DOUBLE, fight.difficulty.gear());
             entity.getPersistentDataContainer().set(keys.fighters, PersistentDataType.STRING, fightersOf(fight));
             if (model.equals(MutangoPhaseThree.NEGUECHEN)) {
                 MutangoCombat.armor(entity, fight.difficulty.level());
@@ -341,14 +344,15 @@ final class MutangoFights implements Listener {
     /** Una pelea nueva, de quien la empieza: con su dificultad y avisandole (cada invocacion es independiente). */
     MutangoFight beginFight(Player summoner) {
         int level = rewards.difficultyWins(summoner);
-        MutangoFight fight = newFight(UUID.randomUUID(), level);
+        double gear = ToffyBossGear.of(plugin, summoner);
+        MutangoFight fight = newFight(UUID.randomUUID(), level, gear);
         fight.fighters.add(summoner.getUniqueId());
-        summoner.sendMessage(MutangoDifficulty.summonMessage(level));
+        summoner.sendMessage(MutangoDifficulty.summonMessage(level, fight.difficulty.gear()));
         return fight;
     }
 
-    private MutangoFight newFight(UUID id, int level) {
-        MutangoFight fight = new MutangoFight(id, level, this::playOnce, animations, this::fightHost, battleStore,
+    private MutangoFight newFight(UUID id, int level, double gear) {
+        MutangoFight fight = new MutangoFight(id, level, gear, this::playOnce, animations, this::fightHost, battleStore,
             display);
         MutangoRosterStore.Record saved = rosters.get(id);
         if (saved != null) {
@@ -374,7 +378,8 @@ final class MutangoFights implements Listener {
         MutangoFight fight = fights.get(id);
         if (fight == null) {
             Integer level = data.get(keys.level, PersistentDataType.INTEGER);
-            fight = newFight(id, level == null ? 0 : level);
+            Double gear = data.get(keys.gear, PersistentDataType.DOUBLE);
+            fight = newFight(id, level == null ? 0 : level, gear == null ? 0.0 : gear);
         }
         return fight;
     }
