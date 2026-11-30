@@ -42,8 +42,8 @@ import java.util.stream.Collectors;
  */
 final class MutangoFights implements Listener {
 
-    /** Vida de cada Mutango (cada uno tiene la suya y su barra). */
-    private static final double MAX_HEALTH = 50.0;
+    /** Vida de cada Mutango (cada uno tiene la suya y su barra): 50 entre los tres en cada fase. */
+    static final double MAX_HEALTH = 50.0 / 3.0;
     private static final double MOVE_SPEED = 0.5;
     private static final double FOLLOW_RANGE = 64.0;
     /** Pelea de los Mutangos que ya estaban en el mundo antes de que cada entidad guardara la suya. */

@@ -45,7 +45,8 @@ final class MutangoPhaseThree {
     static final String MOON = "bigcasares_luna";
     static final List<String> MODELS = List.of(NEGUECHEN, SUN, MOON, MutangoHandsAttack.HAND_LEFT,
         MutangoHandsAttack.HAND_RIGHT);
-    static final double MAX_HEALTH = 150.0;
+    /** Vida de Neguechen: con las dos fases de los Mutangos (50 cada una) la pelea suma 150. */
+    static final double MAX_HEALTH = 50.0;
 
     /** Neguechen se ve 1.6 veces mas grande que el modelo (unos 6.8 bloques de alto). */
     static final float NEGUECHEN_SCALE = 1.6f;
