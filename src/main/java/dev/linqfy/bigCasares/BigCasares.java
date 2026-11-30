@@ -47,7 +47,10 @@ import dev.linqfy.bigCasares.modules.acidrain.AcidRainModule;
 import dev.linqfy.bigCasares.modules.alexscaves.AlexsCavesModule;
 import dev.linqfy.bigCasares.modules.bloodmoon.BloodMoonModule;
 import dev.linqfy.bigCasares.modules.jeremy.JeremyModule;
+import dev.linqfy.bigCasares.modules.toffy.ToffyModule;
+import dev.linqfy.bigCasares.modules.toffy.ToffySettings;
 import dev.linqfy.bigCasares.modules.donpollos.DonPollosModule;
+import dev.linqfy.bigCasares.modules.caichet.CaiChetModule;
 import dev.linqfy.bigCasares.modules.mutango.MutangoModule;
 import dev.linqfy.bigCasares.modules.celular.CelularModule;
 import dev.linqfy.bigCasares.modules.mobscaling.MobScalingModule;
@@ -64,7 +67,6 @@ import dev.linqfy.bigCasares.modules.shop.ShopModule;
 import dev.linqfy.bigCasares.modules.tideframe.TideframeUiModule;
 import dev.linqfy.bigCasares.modules.skillrating.SkillRatingModule;
 import dev.linqfy.bigCasares.modules.smokebomb.SmokeBombModule;
-import dev.linqfy.bigCasares.modules.staffevents.StaffEventsModule;
 import dev.linqfy.bigCasares.modules.teams.TeamModule;
 import dev.linqfy.bigCasares.modules.discord.DiscordIntegrationModule;
 import dev.linqfy.bigCasares.modules.endevent.EndEventModule;
@@ -117,8 +119,12 @@ public final class BigCasares extends JavaPlugin {
     private AcidRainModule acidRainModule;
     private BloodMoonModule bloodMoonModule;
     private JeremyModule jeremyModule;
+    private ToffyModule toffyModule;
+    // Survives clearRuntimeReferences() so a reload with broken Toffy files keeps the last working settings.
+    private ToffySettings lastToffySettings;
     private DonPollosModule donPollosModule;
     private MutangoModule mutangoModule;
+    private CaiChetModule caiChetModule;
     private CelularModule celularModule;
     private CasinoModule casinoModule;
     private ForexModule forexModule;
@@ -137,7 +143,6 @@ public final class BigCasares extends JavaPlugin {
     private CustomContentModule customContentModule;
     private SiftModule siftModule;
     private AlexsCavesModule alexsCavesModule;
-    private StaffEventsModule staffEventsModule;
     private EmojiAliasService emojiAliasService;
     private final VanishSessionRegistry vanishSessionRegistry = new VanishSessionRegistry();
     private final ReloadCoordinator reloadCoordinator = new ReloadCoordinator();
@@ -273,12 +278,20 @@ public final class BigCasares extends JavaPlugin {
         return jeremyModule;
     }
 
+    public ToffyModule getToffyModule() {
+        return toffyModule;
+    }
+
     public DonPollosModule getDonPollosModule() {
         return donPollosModule;
     }
 
     public MutangoModule getMutangoModule() {
         return mutangoModule;
+    }
+
+    public CaiChetModule getCaiChetModule() {
+        return caiChetModule;
     }
 
     public CelularModule getCelularModule() {
@@ -327,10 +340,6 @@ public final class BigCasares extends JavaPlugin {
 
     public SiftModule getSiftModule() {
         return siftModule;
-    }
-
-    public StaffEventsModule getStaffEventsModule() {
-        return staffEventsModule;
     }
 
     public ContentItemFactory getContentItems() {
@@ -444,6 +453,7 @@ public final class BigCasares extends JavaPlugin {
         this.jeremyModule = new JeremyModule(this);
         this.donPollosModule = new DonPollosModule(this);
         this.mutangoModule = new MutangoModule(this);
+        this.caiChetModule = new CaiChetModule(this);
         this.celularModule = new CelularModule(this);
         this.casinoModule = new CasinoModule(this);
         this.auctionHouseModule = new AuctionHouseModule(this);
@@ -483,7 +493,7 @@ public final class BigCasares extends JavaPlugin {
             (endEventModule == null || !endEventModule.bypassTombstone(playerId))
                 && (keepInventoryTotemModule == null || !keepInventoryTotemModule.protectsDeath(playerId))
                 && !duelsModule.protectsDeath(playerId)
-                && (staffEventsModule == null || !staffEventsModule.protectsDeath(playerId)));
+                && (toffyModule == null || !toffyModule.protectsDeath(playerId)));
         this.discordIntegrationModule = new DiscordIntegrationModule(
             this, moderationModule.audit(), serverControlModule, emojiAliasService
         );
@@ -496,7 +506,8 @@ public final class BigCasares extends JavaPlugin {
         DimensionModule dimensions = dimensionModule;
         this.siftModule = new SiftModule(this, dimensions::platform, customBlocks, contentItems, javaModels,
             this::resolveClientPlatform);
-        this.staffEventsModule = new StaffEventsModule(this, dimensions::platform, this::serverControlPvp,
+        // After the dimension framework and the end event: the event services need both.
+        this.toffyModule = new ToffyModule(this, lastToffySettings, dimensions::platform, this::serverControlPvp,
             endEventModule::bypassTombstone);
         this.shopModule.configurePlatform(this::resolveClientPlatform, this::sendBedrockShopForm);
         TideframeUiModule tideframeUiModule = new TideframeUiModule(
@@ -544,6 +555,7 @@ public final class BigCasares extends JavaPlugin {
         moduleManager.register(jeremyModule);
         moduleManager.register(donPollosModule);
         moduleManager.register(mutangoModule);
+        moduleManager.register(caiChetModule);
         moduleManager.register(celularModule);
         moduleManager.register(new SchizophreniaModule(this));
         moduleManager.register(shopModule);
@@ -560,7 +572,7 @@ public final class BigCasares extends JavaPlugin {
         moduleManager.register(dimensionModule);
         moduleManager.register(customContentModule);
         moduleManager.register(siftModule);
-        moduleManager.register(staffEventsModule);
+        moduleManager.register(toffyModule);
         moduleManager.register(discordIntegrationModule);
         // Registered last: it wires itself to the Discord gateway and is disabled first, releasing limbo players
         // while every other module is still active.
@@ -744,6 +756,10 @@ public final class BigCasares extends JavaPlugin {
         acidRainModule = null;
         bloodMoonModule = null;
         jeremyModule = null;
+        if (toffyModule != null && toffyModule.lastValidSettings() != null) {
+            lastToffySettings = toffyModule.lastValidSettings();
+        }
+        toffyModule = null;
         donPollosModule = null;
         mutangoModule = null;
         celularModule = null;
@@ -759,7 +775,6 @@ public final class BigCasares extends JavaPlugin {
         dimensionModule = null;
         customContentModule = null;
         siftModule = null;
-        staffEventsModule = null;
         contentItems = null;
         customBlocks = null;
         alexsCavesModule = null;
