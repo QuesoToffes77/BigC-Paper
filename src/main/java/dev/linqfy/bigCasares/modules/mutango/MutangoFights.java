@@ -12,8 +12,10 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Cow;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -198,13 +200,8 @@ final class MutangoFights implements Listener {
                 entity.setInvulnerable(false);
                 entity.setCustomName(MutangoBossBars.of(model).name());
                 entity.setCustomNameVisible(false);
-                // segun las victorias de quien los desperto, mas vida (logaritmico)
-                double health = fight.difficulty.health(MAX_HEALTH);
-                var maxHealth = entity.getAttribute(Attribute.MAX_HEALTH);
-                if (maxHealth != null) {
-                    maxHealth.setBaseValue(health);
-                }
-                entity.setHealth(health);
+                // segun las victorias y el equipo de quien los desperto, mas vida
+                setHealth(entity, trioHealth(fight.difficulty));
                 // las vacas caminan a 0.2; con 0.5 (lo de un aldeano) andan a la velocidad para la que esta pensado
                 var speed = entity.getAttribute(Attribute.MOVEMENT_SPEED);
                 if (speed != null) {
@@ -241,11 +238,7 @@ final class MutangoFights implements Listener {
                 entity.setCustomNameVisible(false);
             }
             if (maxHealth > 0) {
-                var health = entity.getAttribute(Attribute.MAX_HEALTH);
-                if (health != null) {
-                    health.setBaseValue(maxHealth);
-                }
-                entity.setHealth(maxHealth);
+                setHealth(entity, maxHealth);
             } else {
                 entity.setCollidable(false); // el Sol y la Luna: que no te empujen ni se traben con nada
             }
@@ -339,6 +332,24 @@ final class MutangoFights implements Listener {
         } catch (IllegalStateException unsaved) {
             plugin.getLogger().log(Level.WARNING, "[Mutango] No se pudo guardar el roster de la pelea", unsaved);
         }
+    }
+
+    /** Vida de cada uno de Lef, Lihuen y Lican con esa dificultad. */
+    static double trioHealth(MutangoDifficulty difficulty) {
+        return difficulty.health(MAX_HEALTH);
+    }
+
+    /** Pone la vida maxima y deja a la entidad con la vida llena. */
+    static void setHealth(LivingEntity entity, double health) {
+        setHealth(entity, entity.getAttribute(Attribute.MAX_HEALTH), health);
+    }
+
+    /** Lo mismo con el atributo de vida maxima ya buscado (las pruebas no tienen los registros del servidor). */
+    static void setHealth(LivingEntity entity, AttributeInstance maxHealth, double health) {
+        if (maxHealth != null) {
+            maxHealth.setBaseValue(health);
+        }
+        entity.setHealth(health);
     }
 
     /** Una pelea nueva, de quien la empieza: con su dificultad y avisandole (cada invocacion es independiente). */
