@@ -90,9 +90,13 @@ final class MythicDungeonSpawns implements Listener {
         }
     }
 
-    /** La cultura de la mazmorra en ese lugar, si tiene mobs propios; las que no tengan siguen vanilla. */
+    /**
+     * La cultura de la mazmorra en ese lugar, si tiene mobs propios y el lugar cae adentro de una de sus piezas: la
+     * caja de toda la estructura tambien abarca el exterior y las cuevas de abajo, y ahi siguen los spawns vanilla.
+     */
     private Optional<MythicCulture> populatedAt(Location location) {
-        return locator.cultureAt(location).filter(MythicCulture::hasMobs);
+        return locator.cultureAt(location).filter(MythicCulture::hasMobs)
+            .filter(culture -> locator.insidePiece(location));
     }
 
     private void spawnFor(MythicCulture culture, Location preferred, Location center, int range) {
@@ -102,9 +106,16 @@ final class MythicDungeonSpawns implements Listener {
         }
         ThreadLocalRandom random = ThreadLocalRandom.current();
         MobPlacement.place(mobs.catalog().ofCulture(culture), random.nextDouble(), new WorldBlockGrid(world),
-                spot(preferred), spot(center), range, SPAWN_VERTICAL)
+                spot(preferred), spot(center), range, SPAWN_VERTICAL,
+                spot -> insideSameDungeon(world, culture, spot))
             .ifPresent(placement -> mobs.spawn(placement.mob(), new Location(world, placement.spot().x() + 0.5,
                 placement.spot().y(), placement.spot().z() + 0.5, random.nextFloat() * 360.0F, 0.0F), true));
+    }
+
+    /** El lugar tiene que caer en una pieza de la misma mazmorra: no afuera, ni en la cueva de abajo. */
+    private boolean insideSameDungeon(World world, MythicCulture culture, MobPlacement.Spot spot) {
+        Location feet = new Location(world, spot.x() + 0.5, spot.y(), spot.z() + 0.5);
+        return locator.insidePiece(feet) && locator.cultureAt(feet).filter(culture::equals).isPresent();
     }
 
     private static MobPlacement.Spot spot(Location location) {

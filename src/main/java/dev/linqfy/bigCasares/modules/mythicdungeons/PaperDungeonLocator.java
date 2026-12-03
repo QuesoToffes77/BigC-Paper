@@ -32,6 +32,13 @@ public final class PaperDungeonLocator implements DungeonLocator {
             return size() > CACHE_SIZE;
         }
     };
+    /** Las piezas de cada chunk, con el mismo tope. */
+    private final Map<String, List<DungeonBounds>> pieceCache = new LinkedHashMap<>(256, 0.75F, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, List<DungeonBounds>> eldest) {
+            return size() > CACHE_SIZE;
+        }
+    };
 
     @Override
     public Optional<DungeonBounds> dungeonBounds(Location location) {
@@ -51,8 +58,55 @@ public final class PaperDungeonLocator implements DungeonLocator {
         return Optional.empty();
     }
 
+    @Override
+    public boolean insidePiece(Location location) {
+        World world = location == null ? null : location.getWorld();
+        if (world == null) {
+            return false;
+        }
+        int chunkX = location.getBlockX() >> 4;
+        int chunkZ = location.getBlockZ() >> 4;
+        List<DungeonBounds> pieces = pieceCache.computeIfAbsent(world.getName() + ":" + chunkX + ":" + chunkZ,
+            ignored -> scanPieces(world, chunkX, chunkZ));
+        for (DungeonBounds piece : pieces) {
+            if (piece.contains(world.getName(), location.getX(), location.getY(), location.getZ())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public void clearCache() {
         cache.clear();
+        pieceCache.clear();
+    }
+
+    /** Las piezas de las mazmorras que tocan la columna del chunk (las demas no pueden contener un lugar de el). */
+    private static List<DungeonBounds> scanPieces(World world, int chunkX, int chunkZ) {
+        List<DungeonBounds> found = new ArrayList<>();
+        Registry<Structure> registry = structures();
+        int chunkMinX = chunkX << 4;
+        int chunkMinZ = chunkZ << 4;
+        for (GeneratedStructure generated : world.getStructures(chunkX, chunkZ)) {
+            Optional<MythicCulture> culture = keyOf(registry, generated.getStructure())
+                .flatMap(MythicCulture::byStructureKey);
+            if (culture.isEmpty()) {
+                continue;
+            }
+            for (StructurePiece piece : generated.getPieces()) {
+                BoundingBox box = piece.getBoundingBox();
+                int minX = (int) Math.floor(box.getMinX());
+                int minZ = (int) Math.floor(box.getMinZ());
+                int maxX = (int) Math.floor(box.getMaxX());
+                int maxZ = (int) Math.floor(box.getMaxZ());
+                if (maxX < chunkMinX || minX > chunkMinX + 15 || maxZ < chunkMinZ || minZ > chunkMinZ + 15) {
+                    continue;
+                }
+                found.add(new DungeonBounds(world.getName(), culture.get(), minX, (int) Math.floor(box.getMinY()),
+                    minZ, maxX, (int) Math.floor(box.getMaxY()), maxZ));
+            }
+        }
+        return List.copyOf(found);
     }
 
     @Override

@@ -19,6 +19,15 @@ public interface DungeonLocator {
     Optional<DungeonBounds> dungeonBounds(Location location);
 
     /**
+     * {@code true} si el lugar cae adentro de una de las piezas de la mazmorra (sus salas y pasillos), no solo en la
+     * caja de toda la estructura: esa caja tambien abarca el exterior entre edificios y las cuevas de abajo. Por
+     * defecto alcanza con la caja.
+     */
+    default boolean insidePiece(Location location) {
+        return dungeonBounds(location).isPresent();
+    }
+
+    /**
      * {@code true} si el bloque de ese lugar es el altar que dejo la generacion en la sala del jefe (ver
      * {@link AltarRule}). Por defecto alcanza con estar adentro de una mazmorra.
      */

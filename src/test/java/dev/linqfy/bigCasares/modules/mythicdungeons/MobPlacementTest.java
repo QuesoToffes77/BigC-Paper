@@ -9,6 +9,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Donde entra un mob, con una grilla de bloques de mentira. */
@@ -68,13 +69,13 @@ class MobPlacementTest {
         Room tiny = new Room(0, 0, 2);
         MobPlacement.Spot spot = new MobPlacement.Spot(0, 1, 0);
         List<MythicMobType> egyptian = catalog.ofCulture(MythicCulture.EGYPTIAN);
-        MobPlacement.Placement<MythicMobType> placed = MobPlacement.place(egyptian, 0.0, tiny, spot, spot, 4, 1)
+        MobPlacement.Placement<MythicMobType> placed = MobPlacement.place(egyptian, 0.0, tiny, spot, spot, 4, 1, any -> true)
             .orElseThrow();
         assertEquals("mummy", placed.mob().id());
         assertEquals(spot, placed.spot());
 
         Room hall = new Room(-3, 3, 5);
-        assertEquals("ammit", MobPlacement.place(egyptian, 0.0, hall, spot, spot, 4, 1).orElseThrow().mob().id());
+        assertEquals("ammit", MobPlacement.place(egyptian, 0.0, hall, spot, spot, 4, 1, any -> true).orElseThrow().mob().id());
     }
 
     @Test
@@ -82,7 +83,7 @@ class MobPlacementTest {
         Room crawlspace = new Room(0, 0, 0); // ni un bloque de aire
         MobPlacement.Spot spot = new MobPlacement.Spot(0, 1, 0);
         for (MythicCulture culture : MythicCulture.values()) {
-            assertTrue(MobPlacement.place(catalog.ofCulture(culture), 0.5, crawlspace, spot, spot, 4, 1).isEmpty(),
+            assertTrue(MobPlacement.place(catalog.ofCulture(culture), 0.5, crawlspace, spot, spot, 4, 1, any -> true).isEmpty(),
                 culture.id());
         }
     }
@@ -98,5 +99,49 @@ class MobPlacementTest {
             assertTrue(MobPlacement.fits(doorway, new MobPlacement.Spot(1, 1, 1), mob.hitboxWidth(),
                 mob.hitboxHeight()), mob.id());
         }
+    }
+
+    /** Dos salas separadas por una pared en x=5 y una cueva abajo del piso (y=-3..-1). */
+    private static final BlockGrid TWO_ROOMS_AND_A_CAVE = (x, y, z) -> {
+        boolean cave = y >= -3 && y <= -1 && x >= -2 && x <= 12 && z >= -2 && z <= 12;
+        boolean room = y >= 1 && y <= 3 && x >= 0 && x <= 10 && z >= 0 && z <= 10 && x != 5;
+        return !(cave || room);
+    };
+
+    @Test
+    void aSpawnerNeverPutsAMobBehindAWallOrUnderTheFloor() {
+        // spawner pegado a la pared, en la sala de la izquierda; el lugar "preferido" esta del otro lado
+        MobPlacement.Spot spawner = new MobPlacement.Spot(4, 1, 5);
+        MobPlacement.Spot behindTheWall = new MobPlacement.Spot(6, 1, 5);
+        MobPlacement.Spot found = MobPlacement.nearestFit(TWO_ROOMS_AND_A_CAVE, behindTheWall, spawner, 4, 1,
+            0.6, 1.95).orElseThrow();
+        assertTrue(found.x() < 5, "same room as the spawner: " + found);
+        assertTrue(found.y() >= 1, "never in the cave under the floor: " + found);
+
+        // un spawner en el piso (y=0 solido) con la cueva justo abajo: la cueva no se alcanza por el aire de la sala
+        MobPlacement.Spot onTheFloor = new MobPlacement.Spot(2, 0, 2);
+        for (int attempt = 0; attempt < 3; attempt++) {
+            MobPlacement.Spot spot = MobPlacement.nearestFit(TWO_ROOMS_AND_A_CAVE, new MobPlacement.Spot(2, -1, 2),
+                onTheFloor, 4, 1, 0.6, 1.95).orElseThrow();
+            assertTrue(spot.y() >= 1, "above the floor: " + spot);
+        }
+    }
+
+    @Test
+    void onlyAllowedSpotsAreUsedAndTheRoomyOnesComeFirst() {
+        Room room = new Room(0, 6, 3);
+        MobPlacement.Spot corner = new MobPlacement.Spot(0, 1, 0);
+        // pegado a la esquina entra justo; con medio bloque libre alrededor se elige otro lugar cercano
+        MobPlacement.Spot chosen = MobPlacement.nearestFit(room, corner, corner, 4, 1, 0.9, 1.95).orElseThrow();
+        assertTrue(MobPlacement.fits(room, chosen, 0.9 + MobPlacement.ROOM_MARGIN, 1.95), "roomy: " + chosen);
+        assertNotEquals(corner, chosen);
+        // fuera de la mazmorra (x >= 3 no permitido) no se usa aunque sea el mas cercano
+        MobPlacement.Spot inside = MobPlacement.nearestFit(room, new MobPlacement.Spot(5, 1, 3),
+            new MobPlacement.Spot(5, 1, 3), 4, 1, 0.6, 1.95, spot -> spot.x() < 3).orElseThrow();
+        assertTrue(inside.x() < 3, "allowed only: " + inside);
+        // si solo entra justo, se usa igual
+        Room tight = new Room(0, 0, 2);
+        assertEquals(Optional.of(new MobPlacement.Spot(0, 1, 0)), MobPlacement.nearestFit(tight,
+            new MobPlacement.Spot(0, 1, 0), new MobPlacement.Spot(0, 1, 0), 4, 1, 0.6, 1.95));
     }
 }
