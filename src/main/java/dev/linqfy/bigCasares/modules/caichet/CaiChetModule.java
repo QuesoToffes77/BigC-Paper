@@ -134,6 +134,7 @@ public final class CaiChetModule implements PluginModule {
         registrations.registerListener(Resource.NO_SPAWN.id, new NoSpawnPoints());
         eyePants = registrations.registerListener(Resource.EYE_PANTS.id, new EyePants());
         registrations.registerListener(Resource.RECIPE_GUARD.id, new CaiChetRecipeGuard());
+        CaiChetMissions.register();
         tasks.repeating("eye-pants", eyePants, 20L, EyePants.PERIOD_TICKS);
         tasks.repeating("train", director, 20L, 1L);
         itemFloater = new ItemFloater();
@@ -231,6 +232,7 @@ public final class CaiChetModule implements PluginModule {
         if (music != null) {
             music.stopAll();
         }
+        CaiChetMissions.unregister();
         if (eyePants != null) {
             eyePants.removeAll();
         }

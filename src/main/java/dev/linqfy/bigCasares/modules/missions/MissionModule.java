@@ -1,6 +1,7 @@
 package dev.linqfy.bigCasares.modules.missions;
 
 import dev.linqfy.bigCasares.BigCasares;
+import dev.linqfy.bigCasares.module.ModuleManager;
 import dev.linqfy.bigCasares.module.PluginModule;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
@@ -75,7 +76,9 @@ public final class MissionModule implements PluginModule {
         BukkitRuntimeRegistrations registrations = new BukkitRuntimeRegistrations(plugin, scope);
         this.registrations = registrations;
         Economy economy = VaultEconomyGateway.resolveOrThrow(plugin);
-        this.catalog = new MissionCatalogLoader().load(plugin.getConfig());
+        // A mission that belongs to a module (params.module) only enters the rotation while that module is on.
+        this.catalog = new MissionCatalogLoader().load(plugin.getConfig())
+            .only(definition -> isModuleAvailable(plugin.getConfig(), definition));
         this.storage = new YamlMissionStorage(plugin.getDataFolder().toPath().resolve("data").resolve("missions").resolve("players"));
         this.economyGateway = new VaultEconomyGateway(plugin, economy);
         this.playerMissionService = new PlayerMissionService(
@@ -247,6 +250,20 @@ public final class MissionModule implements PluginModule {
         }
     }
 
+    /** Counts one occurrence of a named module event (see {@link MissionType#MODULE_EVENT}). */
+    public void recordModuleEvent(Player player, String event, int delta) {
+        incrementWhere(player, MissionType.MODULE_EVENT, definition -> matchesModuleEvent(definition, event), delta);
+    }
+
+    static boolean matchesModuleEvent(MissionDefinition definition, String event) {
+        return event != null && event.equalsIgnoreCase(String.valueOf(definition.params().get("event")));
+    }
+
+    static boolean isModuleAvailable(ConfigurationSection config, MissionDefinition definition) {
+        Object module = definition.params().get("module");
+        return module == null || ModuleManager.isEnabledInConfig(config, String.valueOf(module));
+    }
+
     public void recordTargetEvent(Player player, MissionType type, List<String> targetNames) {
         incrementWhere(player, type, definition -> MissionTargets.matches(definition.params().get("target"), targetNames), 1);
     }
@@ -359,7 +376,8 @@ public final class MissionModule implements PluginModule {
     private static boolean isPassive(MissionType type) {
         return type == MissionType.HOLD_EXACT_ITEM_COUNT
             || type == MissionType.EQUIP_SPECIFIC_ITEM
-            || type == MissionType.STAND_ON_BLOCK_AT_Y;
+            || type == MissionType.STAND_ON_BLOCK_AT_Y
+            || type == MissionType.HOLD_MODULE_ITEM;
     }
 
     private MissionPlayerState revalidateAssignment(Player player, MissionPlayerState state, MissionScope scope, MissionAssignment assignment) {
@@ -383,6 +401,8 @@ public final class MissionModule implements PluginModule {
                 }
                 progress = equipped ? definition.goal() : 0;
             }
+            case HOLD_MODULE_ITEM ->
+                progress = MissionItemIds.count(player, String.valueOf(definition.params().get("item")));
             case STAND_ON_BLOCK_AT_Y -> {
                 Material material = Material.valueOf(String.valueOf(definition.params().get("material")));
                 int yLevel = Integer.parseInt(String.valueOf(definition.params().get("y")));

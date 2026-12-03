@@ -307,7 +307,10 @@ public final class HotelLoot implements Listener {
             flashback(player);
         } else if ("despertar".equals(id)) {
             wakeSoon(player);
+        } else {
+            return;
         }
+        CaiChetMissions.record(player, id);
     }
 
     /** Un tick despues, para no viajar en medio del trago (el juego todavia no gasto la bebida). */
@@ -373,6 +376,7 @@ public final class HotelLoot implements Listener {
         } else {
             flashback(player);
         }
+        CaiChetMissions.record(player, id);
     }
 
     private static void feed(Player player, int food) {
@@ -490,6 +494,7 @@ public final class HotelLoot implements Listener {
             return; // ya estaba abierta: la llave no se gasta
         }
         Player player = event.getPlayer();
+        CaiChetMissions.record(player, "puerta");
         if (player.getGameMode() != GameMode.CREATIVE) {
             ItemStack inHand = player.getInventory().getItem(event.getHand());
             inHand.setAmount(inHand.getAmount() - 1);

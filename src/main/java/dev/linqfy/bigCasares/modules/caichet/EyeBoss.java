@@ -300,6 +300,7 @@ final class EyeBoss {
             EyePants.award(owner);
             owner.sendMessage(Component.text("Conseguiste los Pantalones del Ojo.", NamedTextColor.LIGHT_PURPLE));
             CaiChetRuntime.plugin().awardBossSouls(SOUL_ID, SOUL_NAME, Map.of(owner.getUniqueId(), (double) hits));
+            CaiChetMissions.record(owner, "ojo");
             setState(State.DYING);
         } else if (state == State.SWOOP) {
             setState(State.HOVER); // sube enseguida
