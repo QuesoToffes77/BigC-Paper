@@ -1,9 +1,12 @@
 package dev.linqfy.bigCasares.modules.alexscaves.primordial;
 
+import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import dev.linqfy.bigCasares.modules.alexscaves.core.effect.ModEffectType;
 import dev.linqfy.bigCasares.modules.alexscaves.core.mob.ModMobService;
 import dev.linqfy.bigCasares.modules.alexscaves.core.mob.ModMobType;
+import dev.linqfy.bigCasares.modules.missions.MissionModule;
+import dev.linqfy.bigCasares.modules.missions.MissionType;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.GameMode;
 import org.bukkit.Input;
@@ -109,7 +112,18 @@ public final class PrimordialTaming implements Listener, Runnable, AutoCloseable
         entity.getPersistentDataContainer().remove(turronesKey);
         entity.getPersistentDataContainer().remove(feederKey);
         markTamed(mobs.plugin(), entity, player.getUniqueId(), sit);
+        countTameForMissions(mobs.plugin(), player);
         player.sendActionBar(LegacyComponentSerializer.legacySection().deserialize("§a¡Domaste al dinosaurio!"));
+    }
+
+    /** A dinosaur a player tamed by hand counts for the missions; hatched babies do not go through here. */
+    static void countTameForMissions(Plugin plugin, Player player) {
+        if (plugin instanceof BigCasares bigCasares) {
+            MissionModule missions = bigCasares.getMissionModule();
+            if (missions != null && missions.isEnabled()) {
+                missions.incrementWhere(player, MissionType.TAME_DINOSAUR, definition -> true, 1);
+            }
+        }
     }
 
     /** Owner, sitting state and persistence of a tamed dinosaur (also used for hatched babies). */

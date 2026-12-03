@@ -1333,6 +1333,7 @@ public final class Tremorzilla {
             Player player = entity.getServer().getPlayer(fed);
             if (player != null && TremorzillaRules.tames(attempts, ThreadLocalRandom.current().nextInt(3))) {
                 PrimordialTaming.markTamed(context.plugin(), entity, fed, false);
+                PrimordialTaming.countTameForMissions(context.plugin(), player);
                 data.set(COMMAND, PersistentDataType.INTEGER, 0);
                 player.sendActionBar(LegacyComponentSerializer.legacySection().deserialize("§a¡Domaste al Tremorzilla!"));
             } else {

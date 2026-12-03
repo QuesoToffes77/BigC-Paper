@@ -307,7 +307,8 @@ public final class MissionListener implements Listener {
             names.add(player.getName());
         }
         String customName = entity.getCustomName();
-        if (customName != null) {
+        // A name tag must not pass for a custom entity tag (namespace:id).
+        if (customName != null && customName.indexOf(':') < 0) {
             names.add(ChatColor.stripColor(customName));
         }
         return names;
