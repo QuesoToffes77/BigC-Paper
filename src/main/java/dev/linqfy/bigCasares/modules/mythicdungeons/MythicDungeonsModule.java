@@ -32,6 +32,7 @@ import org.bukkit.inventory.ShapelessRecipe;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -298,6 +299,10 @@ public final class MythicDungeonsModule implements PluginModule {
             return quests == null ? null : quests::awardBossSouls;
         }, (message, cause) -> plugin.getLogger().log(Level.WARNING, "[Mazmorras] " + message,
             cause)).award(culture.requireBoss().id(), culture.requireBoss().displayName(), standings);
+        // las misiones de mazmorra cuentan la victoria a todos los que pegaron
+        plugin.getServer().getPluginManager().callEvent(new MythicBossDefeatedEvent(culture.requireBoss().id(),
+            culture.id(), standings.stream().sorted(Comparator.comparingInt(BossDamageStanding::placement))
+                .map(BossDamageStanding::playerId).distinct().toList()));
         plugin.getServer().broadcastMessage("§5§l[Mazmorra] §f" + culture.requireBoss().displayName() + " §7cayó en "
             + culture.dungeonName() + "." + (podium.isEmpty() ? "" : " Mejores: " + String.join("§7, ", podium)));
     }

@@ -108,6 +108,16 @@ public enum MythicCulture {
         return boss;
     }
 
+    /** La cultura de un mob mitico por su id, si es de alguna. */
+    public static Optional<MythicCulture> ofMob(String mobId) {
+        for (MythicCulture culture : values()) {
+            if (culture.mobIds.contains(mobId)) {
+                return Optional.of(culture);
+            }
+        }
+        return Optional.empty();
+    }
+
     /** Los mobs de la cultura, en el orden fijo de la tabla. */
     public List<String> mobIds() {
         return mobIds;
