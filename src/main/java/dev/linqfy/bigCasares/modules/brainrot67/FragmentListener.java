@@ -86,7 +86,7 @@ final class FragmentListener implements Listener {
             return;
         }
         event.blockList().clear();
-        runtime.died(event.getEntity());
+        runtime.exploded(event.getEntity());
         jumpscare.explosion(event.getLocation());
     }
 

@@ -82,9 +82,15 @@ final class FragmentRuntime {
         }
     }
 
-    void died(Entity entity) {
+    /** El creeper que explota no tiene animacion de muerte: el modelo se cierra ya. */
+    void exploded(Entity entity) {
         tracked.remove(entity.getUniqueId());
         models.close(entity.getUniqueId());
+    }
+
+    void died(Entity entity) {
+        tracked.remove(entity.getUniqueId());
+        models.release(entity.getUniqueId());
     }
 
     LivingEntity spawn(FragmentMob mob, Location at) {

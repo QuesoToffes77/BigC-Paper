@@ -58,7 +58,7 @@ public final class Brainrot67Module implements PluginModule {
             () -> BetterModelAssetInstaller.installFragmentModels(plugin), DELAYED_MODEL_INSTALL_TICKS);
 
         Predicate<UUID> javaClient = player -> plugin.resolvePlayerPlatform(player) != ClientPlatform.BEDROCK;
-        FragmentModels models = new FragmentModels(javaClient, plugin.getLogger());
+        FragmentModels models = new FragmentModels(plugin, javaClient);
         FragmentRuntime runtime = new FragmentRuntime(plugin, settings, models);
         FragmentItems items = new FragmentItems(plugin);
         FragmentJumpscare jumpscare = new FragmentJumpscare(javaClient,
