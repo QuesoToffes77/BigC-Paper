@@ -1,0 +1,8 @@
+{
+  "detonacion": {
+    "category": "hostile",
+    "sounds": [
+      "fragmentos:detonacion"
+    ]
+  }
+}
