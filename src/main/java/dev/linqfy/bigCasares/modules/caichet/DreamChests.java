@@ -133,7 +133,7 @@ public final class DreamChests implements Listener {
         return true;
     }
 
-    /** Para probar: un cofre con los siete cuadros delante del jugador. Devuelve el mensaje para mostrarle. */
+    /** Para probar: un cofre con todos los cuadros delante del jugador. Devuelve el mensaje para mostrarle. */
     static String buildTestChest(Player player) {
         Block block = player.getLocation().getBlock().getRelative(player.getFacing());
         if (!block.getType().isAir()) {
