@@ -12,7 +12,7 @@ import java.util.UUID;
  * Se dispara en el hilo del servidor cuando cae un jefe mitico, despues de repartir sus premios. Lo escuchan otros
  * modulos (las misiones) sin depender del encuentro.
  *
- * @param participants quienes le hicieron daño, en orden de puesto
+ * @param participants el podio de daño (hasta tres), en orden de puesto; pueden estar desconectados
  */
 public final class MythicBossDefeatedEvent extends Event {
 

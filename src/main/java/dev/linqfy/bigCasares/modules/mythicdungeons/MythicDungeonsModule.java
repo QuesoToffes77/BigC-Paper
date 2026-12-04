@@ -299,7 +299,7 @@ public final class MythicDungeonsModule implements PluginModule {
             return quests == null ? null : quests::awardBossSouls;
         }, (message, cause) -> plugin.getLogger().log(Level.WARNING, "[Mazmorras] " + message,
             cause)).award(culture.requireBoss().id(), culture.requireBoss().displayName(), standings);
-        // las misiones de mazmorra cuentan la victoria a todos los que pegaron
+        // las misiones de mazmorra cuentan la victoria al podio
         plugin.getServer().getPluginManager().callEvent(new MythicBossDefeatedEvent(culture.requireBoss().id(),
             culture.id(), standings.stream().sorted(Comparator.comparingInt(BossDamageStanding::placement))
                 .map(BossDamageStanding::playerId).distinct().toList()));

@@ -209,12 +209,8 @@ public final class MissionListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onMythicBossDefeated(MythicBossDefeatedEvent event) {
         for (UUID participant : event.participants()) {
-            Player player = Bukkit.getPlayer(participant);
-            if (player != null) {
-                module.incrementWhere(player, MissionType.MYTHIC_BOSS_KILL,
-                    definition -> MythicMissionRules.countsBoss(definition.params(), event.bossId(), event.cultureId()),
-                    1);
-            }
+            module.creditEvenIfOffline(participant, MissionType.MYTHIC_BOSS_KILL,
+                definition -> MythicMissionRules.countsBoss(definition.params(), event.bossId(), event.cultureId()));
         }
     }
 

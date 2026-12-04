@@ -2241,7 +2241,7 @@ mission-system:
     weekly-myth-boss:
       scope: weekly
       title: "Matadioses"
-      description: "Ayudá a derrotar a un jefe de cualquier mazmorra mítica."
+      description: "Quedá entre los 3 que más daño le hagan a un jefe mítico."
       type: MYTHIC_BOSS_KILL
       goal: 1
       reward: 4000.0

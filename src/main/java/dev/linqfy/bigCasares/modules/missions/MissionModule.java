@@ -264,6 +264,16 @@ public final class MissionModule implements PluginModule {
         }
     }
 
+    /** Like {@code incrementWhere} by one, for a player who may have disconnected before earning it. */
+    public void creditEvenIfOffline(UUID playerId, MissionType type, Predicate<MissionDefinition> filter) {
+        Player player = Bukkit.getPlayer(playerId);
+        if (player != null) {
+            incrementWhere(player, type, filter, 1);
+        } else if (enabled && !stateCache.containsKey(playerId)) {
+            OfflineMissionCredit.increment(storage, playerMissionService, playerId, type, filter);
+        }
+    }
+
     public void recordTargetEvent(Player player, MissionType type, List<String> targetNames) {
         incrementWhere(player, type, definition -> MissionTargets.matches(definition.params().get("target"), targetNames), 1);
     }
