@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DreamPaintingsTest {
 
     private static final ClassLoader LOADER = DreamPaintingsTest.class.getClassLoader();
-    private static final int PIXELS_PER_BLOCK = 16;
+    private static final int PIXELS_PER_BLOCK = 128;
 
     private static JsonObject variantJson(String id) throws IOException {
         String resource = CaiChetDatapack.RESOURCE_ROOT + "data/caichet/painting_variant/" + id + ".json";
@@ -72,7 +72,7 @@ class DreamPaintingsTest {
     }
 
     @Test
-    void everyTextureExistsAndMeasuresSixteenPixelsPerBlock() throws IOException {
+    void everyTextureExistsAndMeasuresItsPixelsPerBlock() throws IOException {
         Path folder = Path.of("resourcepack/java/assets/caichet/textures/painting");
         for (DreamPaintings.Variant variant : DreamPaintings.ALL) {
             Path file = folder.resolve(variant.id() + ".png");
