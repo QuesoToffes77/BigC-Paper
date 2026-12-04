@@ -24,6 +24,7 @@ import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.potion.PotionEffect;
@@ -62,6 +63,8 @@ final class EyeBoss {
     static final String SOUL_ID = "ojo-del-sueno";
     static final String SOUL_NAME = "Ojo del Sueño";
     static final String SOUL_MODEL = "alma_ojo";
+    private static final long REWARD_COOLDOWN_HOURS = 168;
+    private static final NamespacedKey REWARDED_AT = new NamespacedKey("caichet", "eye_rewarded_at");
 
     /** Le gano al ojo y todavia no se desperto (sobrevive a desconexiones y reinicios). */
     static final NamespacedKey WAKE_PENDING = new NamespacedKey("caichet", "dream_wake_pending");
@@ -293,18 +296,48 @@ final class EyeBoss {
         owner.spawnParticle(Particle.DUST, pos, 40, 0.8, 0.8, 0.8, 0, WHITE, true);
         if (hits >= HITS_TO_KILL) {
             owner.playSound(pos, Sound.ENTITY_PHANTOM_DEATH, 1.5f, 0.5f);
+            // primero el estado: si algo del premio fallara, no se puede volver a ganar golpeandolo de nuevo
+            setState(State.DYING);
             // la victoria queda anotada ya: la despedida es solo para mirar
             owner.getPersistentDataContainer().set(WAKE_PENDING, PersistentDataType.BYTE, (byte) 1);
             // el premio: los Pantalones del Ojo (si no entran, se dan al despertar, ya afuera del Sueño) y su alma de
             // boss, que reparte el modulo de misiones de netherita como la de los demas bosses
-            EyePants.award(owner);
-            owner.sendMessage(Component.text("Conseguiste los Pantalones del Ojo.", NamedTextColor.LIGHT_PURPLE));
-            CaiChetRuntime.plugin().awardBossSouls(SOUL_ID, SOUL_NAME, Map.of(owner.getUniqueId(), (double) hits));
             CaiChetMissions.record(owner, "ojo");
-            setState(State.DYING);
+            reward();
         } else if (state == State.SWOOP) {
             setState(State.HOVER); // sube enseguida
         }
+    }
+
+    /**
+     * El ojo se invoca gratis las veces que se quiera: el premio (pantalones y alma) sale una vez cada
+     * {@code caichet.eye-boss.reward-cooldown-hours} por jugador, para que no se pueda farmear.
+     */
+    private void reward() {
+        PersistentDataContainer data = owner.getPersistentDataContainer();
+        long hours = plugin.getConfig().getLong("caichet.eye-boss.reward-cooldown-hours", REWARD_COOLDOWN_HOURS);
+        long now = System.currentTimeMillis();
+        long left = rewardWaitMillis(data.get(REWARDED_AT, PersistentDataType.LONG), now, hours);
+        if (left > 0) {
+            long wait = Math.max(1, Duration.ofMillis(left).toHours());
+            owner.sendMessage(Component.text("El ojo ya te dio su premio. Volve en " + wait + " h.",
+                    NamedTextColor.GRAY));
+            return;
+        }
+        data.set(REWARDED_AT, PersistentDataType.LONG, now);
+        // los pantalones (si no entran, se dan al despertar, ya afuera del Sueño) y su alma de boss, que reparte el
+        // modulo de misiones de netherita como la de los demas bosses
+        EyePants.award(owner);
+        owner.sendMessage(Component.text("Conseguiste los Pantalones del Ojo.", NamedTextColor.LIGHT_PURPLE));
+        CaiChetRuntime.plugin().awardBossSouls(SOUL_ID, SOUL_NAME, Map.of(owner.getUniqueId(), (double) hits));
+    }
+
+    /** Cuanto falta para volver a cobrar el premio; 0 si ya se puede. */
+    static long rewardWaitMillis(Long rewardedAt, long now, long cooldownHours) {
+        if (rewardedAt == null || cooldownHours <= 0) {
+            return 0;
+        }
+        return Math.max(0, rewardedAt + Duration.ofHours(cooldownHours).toMillis() - now);
     }
 
     // ------------------------------------------------------------------ despedida

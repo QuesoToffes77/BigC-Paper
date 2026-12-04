@@ -56,9 +56,8 @@ class ModuleMissionTest {
         assertEquals(4, caichet.stream().filter(definition -> definition.scope() == MissionScope.DAILY).count());
         assertEquals(2, caichet.stream().filter(definition -> definition.scope() == MissionScope.WEEKLY).count());
         for (MissionDefinition definition : caichet) {
-            Object target = definition.type() == MissionType.MODULE_EVENT
-                ? definition.params().get("event")
-                : definition.params().get("item");
+            assertEquals(MissionType.MODULE_EVENT, definition.type(), definition.id());
+            Object target = definition.params().get("event");
             assertNotNull(target, definition.id());
             assertTrue(String.valueOf(target).startsWith("caichet:"), definition.id());
         }

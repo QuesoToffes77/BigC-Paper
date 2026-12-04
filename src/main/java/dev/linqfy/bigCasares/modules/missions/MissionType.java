@@ -26,7 +26,5 @@ public enum MissionType {
     BREAK_CURSED_HELMET,
     HORSE_JUMP_COUNT,
     /** Something another module reports by name (params.event), e.g. "caichet:jarra". */
-    MODULE_EVENT,
-    /** Hold at least {@code goal} items that a module identifies as params.item, e.g. "caichet:llave". */
-    HOLD_MODULE_ITEM
+    MODULE_EVENT
 }

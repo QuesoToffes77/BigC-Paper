@@ -98,6 +98,9 @@ public final class EyeBossManager implements Listener, Runnable {
     }
 
     private void settlePending(Player player) {
+        if (player.isDead()) {
+            return; // entro en la pantalla de muerte: lo que se le diera ahora se perderia al reaparecer
+        }
         if (!DreamWorld.isDream(player.getWorld())) {
             // ya esta afuera: los pantalones que no habian entrado se entregan aca
             EyePants.deliverPending(player);

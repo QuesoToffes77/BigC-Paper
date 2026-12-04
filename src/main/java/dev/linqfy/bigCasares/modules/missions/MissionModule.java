@@ -376,8 +376,7 @@ public final class MissionModule implements PluginModule {
     private static boolean isPassive(MissionType type) {
         return type == MissionType.HOLD_EXACT_ITEM_COUNT
             || type == MissionType.EQUIP_SPECIFIC_ITEM
-            || type == MissionType.STAND_ON_BLOCK_AT_Y
-            || type == MissionType.HOLD_MODULE_ITEM;
+            || type == MissionType.STAND_ON_BLOCK_AT_Y;
     }
 
     private MissionPlayerState revalidateAssignment(Player player, MissionPlayerState state, MissionScope scope, MissionAssignment assignment) {
@@ -401,8 +400,6 @@ public final class MissionModule implements PluginModule {
                 }
                 progress = equipped ? definition.goal() : 0;
             }
-            case HOLD_MODULE_ITEM ->
-                progress = MissionItemIds.count(player, String.valueOf(definition.params().get("item")));
             case STAND_ON_BLOCK_AT_Y -> {
                 Material material = Material.valueOf(String.valueOf(definition.params().get("material")));
                 int yLevel = Integer.parseInt(String.valueOf(definition.params().get("y")));

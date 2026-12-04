@@ -2146,27 +2146,27 @@ mission-system:
     daily-caichet-llaves:
       scope: daily
       title: "Llavero del hotel"
-      description: "Tene 3 Llaves del hotel a la vez en el inventario."
-      type: HOLD_MODULE_ITEM
+      description: "Consegui 3 Llaves matando figuras del hotel."
+      type: MODULE_EVENT
       goal: 3
       reward: 450.0
       weight: 1
       enabled: true
       params:
         module: caichet
-        item: "caichet:llave"
+        event: "caichet:llave"
     daily-caichet-cuadro:
       scope: daily
       title: "Coleccionista de suenos"
-      description: "Consegui un cuadro del Sueno."
-      type: HOLD_MODULE_ITEM
+      description: "Consegui un cuadro: abri un cofre sin abrir de las casas del Sueno."
+      type: MODULE_EVENT
       goal: 1
       reward: 350.0
       weight: 1
       enabled: true
       params:
         module: caichet
-        item: "caichet:cuadro"
+        event: "caichet:cuadro"
     daily-caichet-puertas:
       scope: daily
       title: "Portero nocturno"
@@ -2203,6 +2203,12 @@ mission-system:
       params:
         module: caichet
         event: "caichet:despertar"
+
+caichet:
+  eye-boss:
+    # El Ojo del Sueno se puede invocar siempre; su premio (pantalones y alma) sale una vez cada tantas horas por
+    # jugador. 0 = en cada victoria.
+    reward-cooldown-hours: 168
 
 bounty-system:
   economy:

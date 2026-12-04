@@ -18,7 +18,6 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
-import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityToggleGlideEvent;
 import org.bukkit.event.entity.HorseJumpEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -133,13 +132,6 @@ public final class MissionListener implements Listener {
     @EventHandler
     public void onInteractRevalidate(PlayerInteractEvent event) {
         module.requestPassiveRevalidation(event.getPlayer());
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onPickup(EntityPickupItemEvent event) {
-        if (event.getEntity() instanceof Player player) {
-            module.requestPassiveRevalidation(player);
-        }
     }
 
     static boolean takesAnvilResult(InventoryAction action) {
