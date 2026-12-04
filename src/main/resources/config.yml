@@ -88,7 +88,7 @@ modules:
     enabled: true
   piranhas:
     enabled: true
-  fragmentos:
+  brainrot67:
     enabled: true
   duels:
     enabled: true
@@ -2531,8 +2531,8 @@ piranhas:
 # Entidades raras con nombre (Laburini Creeperini, Chancho Rayado, Pollo Opa, Pollo abueno, Peruano, Boliviano, Buka, Tío
 # Jeffrey y Los Devs). Al morir sueltan un fragmento; 9 fragmentos en la mesa de crafteo arman la Pechera del
 # Coleccionista, que protege como una de netherite.
-# Admin: /fragmentos spawn <entidad> y /fragmentos give <fragmento|pechera>.
-fragmentos:
+# Admin: /brainrot67 spawn <entidad> y /brainrot67 give <fragmento|pechera>.
+brainrot67:
   # Cada jugador tira el dado cada tantos ticks (1200 = 1 minuto); aparece una con esta probabilidad.
   spawn-interval-ticks: 1200
   spawn-chance: 0.04

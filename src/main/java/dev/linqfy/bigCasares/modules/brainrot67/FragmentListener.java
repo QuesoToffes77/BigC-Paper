@@ -1,4 +1,4 @@
-package dev.linqfy.bigCasares.modules.fragmentos;
+package dev.linqfy.bigCasares.modules.brainrot67;
 
 import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
 import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;

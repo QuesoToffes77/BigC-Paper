@@ -1,4 +1,4 @@
-package dev.linqfy.bigCasares.modules.fragmentos;
+package dev.linqfy.bigCasares.modules.brainrot67;
 
 import org.bukkit.entity.EntityType;
 

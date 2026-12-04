@@ -1,4 +1,4 @@
-package dev.linqfy.bigCasares.modules.fragmentos;
+package dev.linqfy.bigCasares.modules.brainrot67;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -21,14 +21,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class FragmentosTest {
+class Brainrot67Test {
 
     private final FragmentPolicy policy = new FragmentPolicy(FragmentSettings.defaults());
 
     @Test
     void exposesStableModuleIdAndDoesNothingWithoutAPlugin() {
-        FragmentosModule module = new FragmentosModule(null);
-        assertEquals("fragmentos", module.getId());
+        Brainrot67Module module = new Brainrot67Module(null);
+        assertEquals("brainrot67", module.getId());
         assertDoesNotThrow(() -> module.onEnable(new RuntimeRegistrationScope()));
         assertDoesNotThrow(module::onDisable);
     }
@@ -84,16 +84,16 @@ class FragmentosTest {
     @Test
     void shippedConfigLoadsWithDefaultsAndBadValuesAreClamped() {
         YamlConfiguration shipped = YamlConfiguration.loadConfiguration(new File("src/main/resources/config.yml"));
-        assertTrue(shipped.getBoolean("modules.fragmentos.enabled"));
+        assertTrue(shipped.getBoolean("modules.brainrot67.enabled"));
         assertEquals(FragmentSettings.defaults(), FragmentSettings.load(shipped));
 
         YamlConfiguration bad = new YamlConfiguration();
-        bad.set("fragmentos.spawn-chance", 3.0);
-        bad.set("fragmentos.spawn-interval-ticks", 1);
-        bad.set("fragmentos.min-distance", 60.0);
-        bad.set("fragmentos.max-distance", 10.0);
-        bad.set("fragmentos.despawn-radius", 5.0);
-        bad.set("fragmentos.pechera.mob-damage-multiplier", -1.0);
+        bad.set("brainrot67.spawn-chance", 3.0);
+        bad.set("brainrot67.spawn-interval-ticks", 1);
+        bad.set("brainrot67.min-distance", 60.0);
+        bad.set("brainrot67.max-distance", 10.0);
+        bad.set("brainrot67.despawn-radius", 5.0);
+        bad.set("brainrot67.pechera.mob-damage-multiplier", -1.0);
         FragmentSettings settings = FragmentSettings.load(bad);
         assertEquals(1.0, settings.spawnChance());
         assertEquals(20L, settings.spawnIntervalTicks());
@@ -141,11 +141,11 @@ class FragmentosTest {
             Path texture = assets.resolve("textures/" + FragmentJumpscare.texture(frame) + ".png");
             assertTrue(Files.isRegularFile(texture), texture.toString());
         }
-        Path soundAssets = Path.of("resourcepack/java/assets/fragmentos");
+        Path soundAssets = Path.of("resourcepack/java/assets/brainrot67");
         assertTrue(Files.isRegularFile(soundAssets.resolve("sounds/detonacion.ogg")));
         JsonObject sounds = JsonParser.parseString(Files.readString(soundAssets.resolve("sounds.json"),
             StandardCharsets.UTF_8)).getAsJsonObject();
-        assertTrue(sounds.has(FragmentJumpscare.SOUND.substring("fragmentos:".length())));
+        assertTrue(sounds.has(FragmentJumpscare.SOUND.substring("brainrot67:".length())));
     }
 
     @Test
@@ -173,13 +173,13 @@ class FragmentosTest {
     @Test
     void moduleIsRegisteredWithItsCommandAndPermission() throws Exception {
         CompiledClass main = CompiledClass.of(getClass(), "dev.linqfy.bigCasares.BigCasares");
-        assertTrue(main.calls("dev/linqfy/bigCasares/modules/fragmentos/FragmentosModule", "<init>"));
+        assertTrue(main.calls("dev/linqfy/bigCasares/modules/brainrot67/Brainrot67Module", "<init>"));
 
         YamlConfiguration plugin = new YamlConfiguration();
         plugin.options().pathSeparator('/');
         plugin.load(new File("src/main/resources/plugin.yml"));
-        assertEquals("bigcasares.fragmentos.admin", plugin.getString("commands/fragmentos/permission"));
-        assertEquals("op", plugin.getString("permissions/bigcasares.fragmentos.admin/default"));
-        assertTrue(plugin.getBoolean("permissions/bigcasares.*/children/bigcasares.fragmentos.admin"));
+        assertEquals("bigcasares.brainrot67.admin", plugin.getString("commands/brainrot67/permission"));
+        assertEquals("op", plugin.getString("permissions/bigcasares.brainrot67.admin/default"));
+        assertTrue(plugin.getBoolean("permissions/bigcasares.*/children/bigcasares.brainrot67.admin"));
     }
 }

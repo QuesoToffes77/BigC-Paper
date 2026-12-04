@@ -1,4 +1,4 @@
-package dev.linqfy.bigCasares.modules.fragmentos;
+package dev.linqfy.bigCasares.modules.brainrot67;
 
 import org.bukkit.configuration.ConfigurationSection;
 
@@ -37,7 +37,7 @@ record FragmentSettings(
 
     static FragmentSettings load(ConfigurationSection root) {
         FragmentSettings d = defaults();
-        ConfigurationSection section = root == null ? null : root.getConfigurationSection("fragmentos");
+        ConfigurationSection section = root == null ? null : root.getConfigurationSection("brainrot67");
         if (section == null) {
             return d;
         }

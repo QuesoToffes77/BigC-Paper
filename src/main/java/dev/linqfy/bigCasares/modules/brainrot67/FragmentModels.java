@@ -1,4 +1,4 @@
-package dev.linqfy.bigCasares.modules.fragmentos;
+package dev.linqfy.bigCasares.modules.brainrot67;
 
 import kr.toxicity.model.api.BetterModel;
 import kr.toxicity.model.api.bukkit.platform.BukkitAdapter;
@@ -35,7 +35,7 @@ final class FragmentModels {
             if (!warned) {
                 warned = true;
                 logger.warning("Modelo de BetterModel no cargado: " + mob.modelKey()
-                    + ". Las entidades de fragmentos se ven como el mob vanilla.");
+                    + ". Las entidades de brainrot67 se ven como el mob vanilla.");
             }
             return;
         }

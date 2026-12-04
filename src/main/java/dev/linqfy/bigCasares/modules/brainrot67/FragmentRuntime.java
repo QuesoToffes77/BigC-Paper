@@ -1,4 +1,4 @@
-package dev.linqfy.bigCasares.modules.fragmentos;
+package dev.linqfy.bigCasares.modules.brainrot67;
 
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
@@ -37,7 +37,7 @@ final class FragmentRuntime {
     static final long CLEANUP_PERIOD_TICKS = 200L;
     /** Clave que todos los modulos usan para que el escalado de mobs no toque a sus entidades. */
     private static final String CUSTOM_ENTITY_KEY = "custom_entity";
-    private static final String CUSTOM_ENTITY_VALUE = "fragmentos";
+    private static final String CUSTOM_ENTITY_VALUE = "brainrot67";
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
 
     private final FragmentSettings settings;

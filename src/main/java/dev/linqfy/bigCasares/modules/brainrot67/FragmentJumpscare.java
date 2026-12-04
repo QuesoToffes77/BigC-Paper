@@ -1,4 +1,4 @@
-package dev.linqfy.bigCasares.modules.fragmentos;
+package dev.linqfy.bigCasares.modules.brainrot67;
 
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -37,7 +37,7 @@ final class FragmentJumpscare {
     /** Hasta donde llega: lo mismo que el dano de una explosion de creeper. */
     static final double RADIUS = 7.0;
     /** En su propio namespace: el pack ya copiado en un servidor no pisa el sounds.json de bigcasares. */
-    static final String SOUND = "fragmentos:detonacion";
+    static final String SOUND = "brainrot67:detonacion";
     /** Cuadros del agrandado antes de la pantalla completa. */
     static final int GROWTH_FRAMES = 20;
     static final int TICKS_PER_FRAME = 1;

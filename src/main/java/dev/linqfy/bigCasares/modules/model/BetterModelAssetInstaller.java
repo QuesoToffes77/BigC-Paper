@@ -90,7 +90,7 @@ public final class BetterModelAssetInstaller {
 
     /** Installs the models of the rare fragment entities. */
     public static void installFragmentModels(JavaPlugin plugin) {
-        install(plugin, FRAGMENT_ASSETS, FRAGMENT_MODEL_KEYS, "Fragmentos");
+        install(plugin, FRAGMENT_ASSETS, FRAGMENT_MODEL_KEYS, "Brainrot67");
     }
 
     private static void install(JavaPlugin plugin, List<String> assetNames, List<String> modelKeys, String label) {

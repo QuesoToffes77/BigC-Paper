@@ -43,8 +43,8 @@ final class BukkitBloodMoonMobModifier {
         if (entity == null || entity instanceof Player) {
             return false;
         }
-        // las entidades de fragmentos tienen sus propios stats (Laburini es un creeper, o sea un Enemy)
-        if ("fragmentos".equals(entity.getPersistentDataContainer().get(customEntityKey, PersistentDataType.STRING))) {
+        // las entidades de brainrot67 tienen sus propios stats (Laburini es un creeper, o sea un Enemy)
+        if ("brainrot67".equals(entity.getPersistentDataContainer().get(customEntityKey, PersistentDataType.STRING))) {
             return false;
         }
         String enumName = entity.getType().name().toUpperCase(Locale.ROOT);

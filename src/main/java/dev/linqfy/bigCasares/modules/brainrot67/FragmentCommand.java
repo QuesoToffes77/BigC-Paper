@@ -1,4 +1,4 @@
-package dev.linqfy.bigCasares.modules.fragmentos;
+package dev.linqfy.bigCasares.modules.brainrot67;
 
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
@@ -16,7 +16,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-/** {@code /fragmentos spawn <entidad|todos> | give <fragmento|pechera> [cantidad] | info}. spawn anda en bloques de comando. */
+/** {@code /brainrot67 spawn <entidad|todos> | give <fragmento|pechera> [cantidad] | info}. spawn anda en bloques de comando. */
 final class FragmentCommand implements CommandExecutor, TabCompleter {
 
     private static final List<String> GIVES = List.of("fragmento", "pechera");
@@ -36,7 +36,7 @@ final class FragmentCommand implements CommandExecutor, TabCompleter {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String action = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         if (action.equals("info")) {
-            sender.sendMessage(ChatColor.GOLD + "Entidades de fragmentos cargadas: " + ChatColor.WHITE + runtime.alive());
+            sender.sendMessage(ChatColor.GOLD + "Entidades de brainrot67 cargadas: " + ChatColor.WHITE + runtime.alive());
             return true;
         }
         if (action.equals("spawn")) {
