@@ -40,6 +40,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.logging.Level;
 
 /**
  * El jefe del Sueño: un ojo con alas (modelo 3D: el ojo y cada ala son piezas separadas, las alas aletean). Una sola
@@ -89,6 +90,9 @@ final class EyeBoss {
     private int stateT;
     private int hits;
     private int hitCooldown;
+    /** Ya le pegaron en esta vuelta: hasta que no baje de nuevo en picada no cuenta otro golpe. */
+    private boolean struck;
+    private boolean warnedToffy;
     private int beamsSinceSwoop;
     private double orbit = ThreadLocalRandom.current().nextDouble(Math.PI * 2);
     private Vector beamFrom;
@@ -270,6 +274,7 @@ final class EyeBoss {
 
     private void startSwoop() {
         beamsSinceSwoop = 0;
+        struck = false;
         swoopStart = pos.clone();
         Location you = owner.getLocation();
         Vector across = you.toVector().subtract(swoopStart.toVector()).setY(0);
@@ -294,10 +299,12 @@ final class EyeBoss {
 
     /** Un golpe (con lo que sea). Con los que pide la dificultad se despide. */
     void hit() {
-        if (state == State.DYING || state == State.APPEAR || hitCooldown > 0) {
+        if (state == State.DYING || state == State.APPEAR || hitCooldown > 0 || struck) {
             return;
         }
         hitCooldown = 12;
+        // al subir de nuevo pasa todavia al alcance: sin esto una sola picada daba dos golpes
+        struck = true;
         raise(measure());
         hits++;
         bar.progress(Math.max(0f, 1f - hits / (float) difficulty.hits()));
@@ -330,13 +337,23 @@ final class EyeBoss {
 
     // ------------------------------------------------------------------ dificultad
 
-    /** El nivel real de Toffy (lo que tiene o tuvo hace poco, no solo lo puesto). Sin el modulo, sin escalar. */
+    /** El nivel real de Toffy (lo que tiene o tuvo hace poco, no solo lo puesto). Sin el modulo, no cambia nada. */
     private EyeDifficulty measure() {
-        var toffy = CaiChetRuntime.plugin().getToffyModule();
-        if (toffy == null || !toffy.isAvailable()) {
-            return new EyeDifficulty(0);
+        try {
+            var toffy = CaiChetRuntime.plugin().getToffyModule();
+            if (toffy == null || !toffy.isAvailable()) {
+                return difficulty;
+            }
+            return EyeDifficulty.of(toffy.realLevel(owner), toffy.maximum());
+        } catch (RuntimeException failure) {
+            // un fallo de Toffy no puede dejar el ojo a medio crear ni perder golpes: sigue con lo que ya tenia
+            if (!warnedToffy) {
+                warnedToffy = true;
+                plugin.getLogger().log(Level.WARNING, "[CaiChet] No se pudo medir el nivel de " + owner.getName(),
+                        failure);
+            }
+            return difficulty;
         }
-        return EyeDifficulty.of(toffy.realLevel(owner), toffy.maximum());
     }
 
     /** Solo sube: sacarse el equipo para invocarlo o durante la pelea no lo ablanda. */
