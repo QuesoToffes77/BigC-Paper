@@ -27,7 +27,7 @@ import java.util.logging.Level;
 
 /**
  * La pelea contra el ojo con alas: se invoca tocando una de las puertas sueltas del Sueño y se le pega con la mano
- * (3 golpes) cuando baja. Uno por jugador, y solo
+ * (segun tu nivel de equipo) cuando baja. Uno por jugador, y solo
  * lo ve quien lo invoco. Desaparece si te moris, salis del Sueño o te alejas mucho. Corre una vez por tick.
  */
 public final class EyeBossManager implements Listener, Runnable {

@@ -2204,12 +2204,6 @@ mission-system:
         module: caichet
         event: "caichet:despertar"
 
-caichet:
-  eye-boss:
-    # El Ojo del Sueno se puede invocar siempre; su premio (pantalones y alma) sale una vez cada tantas horas por
-    # jugador. 0 = en cada victoria.
-    reward-cooldown-hours: 168
-
 bounty-system:
   economy:
     take-percent: 0.30
