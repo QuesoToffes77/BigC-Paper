@@ -62,6 +62,7 @@ public final class CaiChetModule implements PluginModule {
         ENTITIES("caichet-entities"),
         MUSIC("caichet-music"),
         NO_SPAWN("caichet-no-spawn"),
+        BEDS("caichet-beds"),
         EYE_PANTS("caichet-eye-pants"),
         RECIPE_GUARD("caichet-recipe-guard"),
         PIT("caichet-pit"),
@@ -132,9 +133,11 @@ public final class CaiChetModule implements PluginModule {
         registrations.registerListener(Resource.SPAWNS.id, new SpawnGuard());
         registrations.registerListener(Resource.STANDS.id, new StandGuard());
         registrations.registerListener(Resource.NO_SPAWN.id, new NoSpawnPoints());
+        registrations.registerListener(Resource.BEDS.id, new ForbiddenBeds());
         eyePants = registrations.registerListener(Resource.EYE_PANTS.id, new EyePants());
         registrations.registerListener(Resource.RECIPE_GUARD.id, new CaiChetRecipeGuard());
         tasks.repeating("eye-pants", eyePants, 20L, EyePants.PERIOD_TICKS);
+        tasks.repeating("eye-pants-marks", eyePants::showMarks, 20L, EyePants.MARK_PERIOD_TICKS);
         tasks.repeating("train", director, 20L, 1L);
         itemFloater = new ItemFloater();
         tasks.repeating("items", itemFloater, 20L, 1L);

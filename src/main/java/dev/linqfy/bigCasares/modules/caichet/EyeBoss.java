@@ -403,6 +403,20 @@ final class EyeBoss {
         }
     }
 
+    /** Bedrock no ve las placas: motas del color de la armadura dando vueltas en el mismo lugar. */
+    private void showBedrockArmor() {
+        EyeDifficulty.Armor armor = difficulty.armor();
+        if (armor == EyeDifficulty.Armor.NONE || t % 4 != 0 || !Bedrock.is(owner)) {
+            return;
+        }
+        Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(armor.color), 2f);
+        for (int i = 0; i < PLATES; i++) {
+            double angle = t * 0.08 + i * Math.PI * 2 / PLATES;
+            owner.spawnParticle(Particle.DUST, pos.clone().add(Math.cos(angle) * 2.4, 0, Math.sin(angle) * 2.4),
+                    6, 0.15, 0.35, 0.15, 0, dust, true);
+        }
+    }
+
     // ------------------------------------------------------------------ despedida
 
     private void dying() {
@@ -471,6 +485,7 @@ final class EyeBoss {
             wingL.setInterpolationDelay(0);
         }
         placePlates();
+        showBedrockArmor();
         hitbox.teleport(pos.clone().subtract(0, SCALE * 0.45, 0));
         if (guardian != null) {
             guardian.teleport(pos.clone().subtract(0, 1.2, 0).setDirection(look.clone().normalize()));

@@ -77,7 +77,18 @@ class GeyserCaiChetItemsTest {
         assertFalse(loot.mentionsType("io.papermc.paper.datacomponent.item.FoodProperties"));
     }
 
-        @Test
+    @Test
+    void onlyThePantsAreWornAndBedrockHasTheirAttachable() throws IOException {
+        for (GeyserCustomItemDefinition definition : GeyserCaiChetItems.definitions(CaiChetBedrockItems.all())) {
+            assertEquals("caichet:pantalon_ojo".equals(definition.javaModelIdentifier()), definition.wornOnLegs(),
+                definition.javaModelIdentifier());
+        }
+        String attachable = Files.readString(Path.of("resourcepack/bedrock/attachables/caichet_pantalon_ojo.json"));
+        assertTrue(attachable.contains("\"identifier\": \"caichet:pantalon_ojo\""));
+        assertTrue(Files.isRegularFile(Path.of("resourcepack/bedrock/textures/caichet/entity/pantalon_ojo.png")));
+    }
+
+    @Test
     void eachIconKeyComesFromARegistryEntryWithItsTexture() throws IOException {
         Map<String, ResourcePackAsset> registry = ResourcePackRegistry.load(Path.of("resourcepack/shared/registry.yml"))
             .assets().stream().collect(Collectors.toMap(ResourcePackAsset::id, Function.identity()));

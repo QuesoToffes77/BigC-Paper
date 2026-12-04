@@ -17,18 +17,21 @@ record EyeDifficulty(double progress) {
 
     /** Como se ve la armadura que le va apareciendo, como a los Mutangos. */
     enum Armor {
-        NONE("", null),
-        COPPER("cobre", "COPPER_CHESTPLATE"),
-        IRON("hierro", "IRON_CHESTPLATE"),
-        DIAMOND("diamante", "DIAMOND_CHESTPLATE"),
-        NETHERITE("netherite", "NETHERITE_CHESTPLATE");
+        NONE("", null, 0),
+        COPPER("cobre", "COPPER_CHESTPLATE", 0xC06A4A),
+        IRON("hierro", "IRON_CHESTPLATE", 0xD8D8D8),
+        DIAMOND("diamante", "DIAMOND_CHESTPLATE", 0x4AEDD9),
+        NETHERITE("netherite", "NETHERITE_CHESTPLATE", 0x443A3B);
 
         final String title;
         final String material;
+        /** El color de las motas que la muestran en Bedrock. */
+        final int color;
 
-        Armor(String title, String material) {
+        Armor(String title, String material, int color) {
             this.title = title;
             this.material = material;
+            this.color = color;
         }
     }
 

@@ -7,8 +7,10 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
@@ -25,6 +27,7 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -46,6 +49,12 @@ final class EyePants implements Runnable, Listener {
 
     /** Quienes tienen la vision nocturna por los pantalones (para sacarsela al quitarselos, y no la de una pocion). */
     private final Set<UUID> seeing = new HashSet<>();
+
+    /** Cada cuanto se dibuja la marca para quien juega desde Bedrock. */
+    static final long MARK_PERIOD_TICKS = 10;
+
+    /** A quienes marcaron los pantalones (siguen marcados mientras les dure el brillo). */
+    private final Set<UUID> marked = new HashSet<>();
 
     static ItemStack create() {
         ItemStack item = new ItemStack(Material.PAPER);
@@ -106,8 +115,29 @@ final class EyePants implements Runnable, Listener {
         }
     }
 
-    private static void mark(Player player) {
+    private void mark(Player player) {
+        marked.add(player.getUniqueId());
         player.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, GLOW_TICKS, 0, false, false, true));
+    }
+
+    /** Bedrock no dibuja el brillo: quienes juegan desde ahi ven motas blancas sobre la cabeza del marcado. */
+    void showMarks() {
+        for (Iterator<UUID> ids = marked.iterator(); ids.hasNext(); ) {
+            Player target = Bukkit.getPlayer(ids.next());
+            if (target == null) {
+                continue; // desconectado: el brillo vuelve con el
+            }
+            if (!target.hasPotionEffect(PotionEffectType.GLOWING)) {
+                ids.remove();
+                continue;
+            }
+            for (Player viewer : Bedrock.in(target.getWorld())) {
+                if (!viewer.equals(target) && viewer.canSee(target)) {
+                    viewer.spawnParticle(Particle.DUST, target.getLocation().add(0, target.getHeight() + 0.5, 0),
+                        6, 0.1, 0.1, 0.1, 0, new Particle.DustOptions(Color.WHITE, 1.5f), true);
+                }
+            }
+        }
     }
 
     private static Player attacker(Entity damager) {
@@ -134,6 +164,7 @@ final class EyePants implements Runnable, Listener {
             }
         }
         seeing.clear();
+        marked.clear();
     }
 
     /** Solo la vision nocturna de los pantalones: ambiental y corta. La de una pocion no es ambiental. */
