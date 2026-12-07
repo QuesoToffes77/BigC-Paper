@@ -90,11 +90,14 @@ final class FragmentCommand implements CommandExecutor, TabCompleter {
         }
         if (id.equalsIgnoreCase(ALL)) {
             FragmentMob[] mobs = FragmentMob.values();
+            int spawned = 0;
             for (int i = 0; i < mobs.length; i++) {
                 double angle = Math.PI * 2.0 * i / mobs.length;
-                runtime.spawn(mobs[i], origin.clone().add(Math.cos(angle) * ALL_RADIUS, 0.0, Math.sin(angle) * ALL_RADIUS));
+                if (runtime.spawn(mobs[i], origin.clone().add(Math.cos(angle) * ALL_RADIUS, 0.0, Math.sin(angle) * ALL_RADIUS))) {
+                    spawned++;
+                }
             }
-            sender.sendMessage(ChatColor.GREEN + "Aparecieron las " + mobs.length + " entidades.");
+            sender.sendMessage(ChatColor.GREEN + "Aparecieron " + spawned + " de " + mobs.length + " entidades.");
             return;
         }
         Optional<FragmentMob> mob = FragmentMob.fromId(id);
@@ -102,8 +105,11 @@ final class FragmentCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(ChatColor.YELLOW + "Uso: /" + label + " spawn <" + ALL + "|" + String.join("|", ids()) + ">");
             return;
         }
-        runtime.spawn(mob.get(), origin);
-        sender.sendMessage(ChatColor.GREEN + "Apareció " + mob.get().displayName() + ChatColor.GREEN + ".");
+        if (runtime.spawn(mob.get(), origin)) {
+            sender.sendMessage(ChatColor.GREEN + "Apareció " + mob.get().displayName() + ChatColor.GREEN + ".");
+        } else {
+            sender.sendMessage(ChatColor.RED + "No se pudo generar la entidad.");
+        }
     }
 
     @Override

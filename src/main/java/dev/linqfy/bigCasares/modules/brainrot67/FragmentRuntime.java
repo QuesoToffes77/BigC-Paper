@@ -93,15 +93,21 @@ final class FragmentRuntime {
         models.release(entity.getUniqueId());
     }
 
-    LivingEntity spawn(FragmentMob mob, Location at) {
+    boolean spawn(FragmentMob mob, Location at) {
+        if (alive() >= settings.maxAlive()) {
+            return false;
+        }
         LivingEntity body = (LivingEntity) at.getWorld().spawn(at, mob.body().getEntityClass(), created -> {
             // va antes del CreatureSpawnEvent: asi el escalado de mobs no les cambia la vida
             created.getPersistentDataContainer().set(mobKey, PersistentDataType.STRING, mob.id());
             created.getPersistentDataContainer().set(customEntityKey, PersistentDataType.STRING, CUSTOM_ENTITY_VALUE);
             setUp((LivingEntity) created, mob);
         });
+        if (!body.isValid()) {
+            return false;
+        }
         track(body);
-        return body;
+        return true;
     }
 
     private void setUp(LivingEntity body, FragmentMob mob) {
