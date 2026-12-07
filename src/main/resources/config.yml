@@ -79,6 +79,8 @@ modules:
   # Alex's Caves (recreación no oficial). Ajustes en alexs-caves.yml. Créditos: /alexscaves creditos
   alexs-caves:
     enabled: false
+  dupe-restore:
+    enabled: false
   auth-system:
     enabled: true
   humillacion:
@@ -95,6 +97,10 @@ modules:
     enabled: true
   domination-system:
     enabled: true
+
+dupe-restore:
+  # El origen debe ser un bloque waterlogged adyacente al hilo.
+  string-duplication: true
 
 # Casa de subastas (/ah). Usa la moneda de Vault (hace falta Vault y un proveedor de economía).
 # Las subastas y los items por reclamar se guardan en data/auction-house.yml.

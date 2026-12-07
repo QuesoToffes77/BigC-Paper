@@ -24,6 +24,7 @@ import dev.linqfy.bigCasares.modules.geyser.BedrockShopForm;
 import dev.linqfy.bigCasares.modules.geyser.GeyserIntegrationModule;
 import dev.linqfy.bigCasares.modules.content.CustomContentModule;
 import dev.linqfy.bigCasares.modules.danger.DangerModule;
+import dev.linqfy.bigCasares.modules.dupes.DupeRestoreModule;
 import dev.linqfy.bigCasares.modules.domination.DominationModule;
 import dev.linqfy.bigCasares.modules.quadrants.QuadrantModule;
 import dev.linqfy.bigCasares.modules.dimension.DimensionModule;
@@ -519,6 +520,7 @@ public final class BigCasares extends JavaPlugin {
         this.shopModule.configureMenuTitleStyle(tideframeUiModule::style);
 
         moduleManager.register(resourcePackModule);
+        moduleManager.register(new DupeRestoreModule(this));
         moduleManager.register(tideframeUiModule);
         moduleManager.register(itemCatalogModule);
         moduleManager.register(new CopperAppleModule(this));
