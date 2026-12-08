@@ -4,6 +4,7 @@ import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import dev.linqfy.bigCasares.modules.toffy.ToffyBossGear;
+import dev.linqfy.bigCasares.modules.toffy.ToffyGearTracker;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -240,6 +241,7 @@ final class DonPollosBossManager implements Listener {
         boss.difficulty = new DonPollosBossDifficulty(
             ravager.getPersistentDataContainer().getOrDefault(difficultyKey, PersistentDataType.INTEGER, 0),
             ravager.getPersistentDataContainer().getOrDefault(gearKey, PersistentDataType.DOUBLE, 0.0));
+        boss.gearTracker = new ToffyGearTracker(boss.difficulty.gear());
         ravager.setGravity(true);
         ravager.setAI(true);
         attacks.setInflate(ravager, 0);

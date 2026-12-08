@@ -199,17 +199,16 @@ final class DonPollosBossDefeat implements Listener {
 
     /**
      * Un jugador con mas victorias o mejor equipo que el boss lo sube a su nivel (queda guardado en el boss). El equipo
-     * se mide una vez por jugador y pelea, no en cada golpe.
+     * de cada jugador se vuelve a medir como mucho cada ToffyGearTracker.RECHECK_TICKS (no en cada golpe) y el boss se
+     * queda con el maximo: si alguien se pone algo mejor en medio de la pelea, cuenta.
      */
     private void raiseLevelIfStronger(DonPollosBoss boss, Player attacker) {
         if (attacker == null) {
             return;
         }
         int level = DonPollosBossLevels.levelAfterHit(boss.difficulty.level(), bossWins(attacker));
-        double gear = boss.difficulty.gear();
-        if (boss.gearChecked.add(attacker.getUniqueId())) {
-            gear = Math.max(gear, ToffyBossGear.of(plugin, attacker));
-        }
+        boss.gearTracker.observe(attacker.getUniqueId(), Bukkit.getCurrentTick(), () -> ToffyBossGear.of(plugin, attacker));
+        double gear = Math.max(boss.difficulty.gear(), boss.gearTracker.max());
         if (level > boss.difficulty.level() || gear > boss.difficulty.gear()) {
             boss.difficulty = new DonPollosBossDifficulty(level, gear);
             boss.ravager.getPersistentDataContainer().set(difficultyKey, PersistentDataType.INTEGER, level);
@@ -275,7 +274,7 @@ final class DonPollosBossDefeat implements Listener {
             winner == null ? "" : winner.getUniqueId().toString());
         showDefeatedBar(boss);
         if (plugin instanceof dev.linqfy.bigCasares.BigCasares bigCasares) {
-            bigCasares.awardBossSouls("don-pollo", "Don Pollo", boss.damageByPlayer);
+            bigCasares.awardBossSouls(DonPollosModule.SOUL_ID, "Don Pollo", boss.damageByPlayer);
         }
         ravager.getWorld().playSound(ravager.getLocation(), Sound.ENTITY_RAVAGER_HURT, 3f, 0.5f);
         plugin.getLogger().info("Don Pollo Boss derrotado por " + (winner == null ? "nadie" : winner.getName()));

@@ -10,6 +10,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MutangoDifficultyTest {
 
     @Test
+    void gearMeasuredDuringTheFightRaisesWhatComesNext() {
+        // health already given to spawned entities stays; damage, cooldowns, spawns and later entities use the new max
+        MutangoDifficulty fight = new MutangoDifficulty(1, 0.0);
+        assertEquals(15.0, fight.damage(10.0), 1e-9);
+        fight.gearTracker().observe(java.util.UUID.randomUUID(), 0, () -> 1.0);
+        assertEquals(1.0, fight.gear(), 1e-9);
+        assertEquals(22.5, fight.damage(10.0), 1e-9);
+        fight.gearTracker().observe(java.util.UUID.randomUUID(), 0, () -> 0.2);
+        assertEquals(1.0, fight.gear(), 1e-9, "the highest level reached is kept");
+    }
+
+    @Test
     void theGearLevelMultipliesWhatTheWinsGive() {
         assertEquals(3.0, new MutangoDifficulty(3, 1.0).factor(), 1e-9, "3 victorias (x2) con el kit completo (x1.5)");
         assertEquals(1.25, new MutangoDifficulty(0, 0.5).factor(), 1e-9);

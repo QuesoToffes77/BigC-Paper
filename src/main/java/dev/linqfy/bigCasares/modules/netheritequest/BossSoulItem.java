@@ -10,12 +10,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** "Alma de Boss": dropped to the top three damage dealers of a boss; it remembers which boss it came from. */
 public final class BossSoulItem {
 
-    /** Item models (assets/bigcasares) of the bosses whose soul has its own texture; the rest look like an echo shard. */
-    private static final Map<String, String> MODELS = Map.of("mutango", "alma_mutango", "don-pollo", "alma_don_pollo");
+    /**
+     * Item models that a boss module registers for its own soul (namespaced in that module's assets). Only the look
+     * changes: the soul is still an echo shard with the same boss key, so it counts and is protected like any other.
+     */
+    private static final Map<String, NamespacedKey> REGISTERED_MODELS = new ConcurrentHashMap<>();
 
     /** The key every soul carries; fixed so other modules can recognise souls without the quest module running. */
     private static final NamespacedKey SOUL_KEY = new NamespacedKey("bigcasares", "boss_soul");
@@ -36,23 +40,36 @@ public final class BossSoulItem {
             "§8Cada boss sirve para una sola pieza.",
             "§8Boss: " + bossId));
         meta.setEnchantmentGlintOverride(true);
-        modelFor(bossId).ifPresent(model -> meta.setItemModel(new NamespacedKey("bigcasares", model)));
+        NamespacedKey model = REGISTERED_MODELS.get(bossId);
+        if (model != null) {
+            meta.setItemModel(model);
+        }
         meta.getPersistentDataContainer().set(bossKey, PersistentDataType.STRING, bossId);
         stack.setItemMeta(meta);
         return stack;
     }
 
+    /** Lets a boss module give its soul its own item model (still an echo shard); remove it when the module stops. */
+    public static void registerModel(String bossId, NamespacedKey model) {
+        REGISTERED_MODELS.put(Objects.requireNonNull(bossId, "bossId"), Objects.requireNonNull(model, "model"));
+    }
+
+    public static void unregisterModel(String bossId) {
+        REGISTERED_MODELS.remove(bossId);
+    }
+
+    /** The model a boss module registered for its soul, if any. */
+    static Optional<NamespacedKey> registeredModel(String bossId) {
+        return Optional.ofNullable(REGISTERED_MODELS.get(bossId));
+    }
+
     /**
      * Souls are built on echo shards, so every feature that spends, converts or drops echo shards by material has to
-     * skip them.
+     * skip them. It reads the soul's PDC identity, never its model, so souls made before a model existed still count.
      */
     public static boolean isSoul(ItemStack stack) {
         return stack != null && stack.getType() == Material.ECHO_SHARD && stack.hasItemMeta()
             && stack.getItemMeta().getPersistentDataContainer().has(SOUL_KEY, PersistentDataType.STRING);
-    }
-
-    static Optional<String> modelFor(String bossId) {
-        return Optional.ofNullable(MODELS.get(bossId));
     }
 
     public Optional<String> bossOf(ItemStack stack) {

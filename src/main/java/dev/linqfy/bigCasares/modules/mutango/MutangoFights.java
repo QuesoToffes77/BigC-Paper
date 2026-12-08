@@ -399,6 +399,19 @@ final class MutangoFights implements Listener {
         return fight.fighters.stream().map(UUID::toString).collect(Collectors.joining(","));
     }
 
+    /** Guarda el nivel de equipo de la pelea en sus entidades cargadas (asi sobrevive a un reinicio). */
+    void saveGear(MutangoFight fight) {
+        List<UUID> ids = new ArrayList<>(fight.members);
+        if (fight.phaseThree.neguechen() != null) {
+            ids.add(fight.phaseThree.neguechen());
+        }
+        for (UUID id : ids) {
+            if (plugin.getServer().getEntity(id) instanceof Mob mob) {
+                mob.getPersistentDataContainer().set(keys.gear, PersistentDataType.DOUBLE, fight.difficulty.gear());
+            }
+        }
+    }
+
     /** Guarda quienes pelearon en cada Mutango y en Neguechen de esa pelea (para sumarles la victoria tras un reinicio). */
     void saveFighters(MutangoFight fight) {
         String saved = fightersOf(fight);

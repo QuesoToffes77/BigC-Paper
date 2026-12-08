@@ -1,6 +1,9 @@
 package dev.linqfy.bigCasares.modules.netheritequest;
 
 import com.google.gson.JsonParser;
+import dev.linqfy.bigCasares.modules.donpollos.DonPollosModule;
+import dev.linqfy.bigCasares.modules.mutango.MutangoModule;
+import org.bukkit.NamespacedKey;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
@@ -10,6 +13,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BossSoulPackTest {
@@ -18,10 +22,22 @@ class BossSoulPackTest {
     private static final Path BEDROCK = Path.of("resourcepack/bedrock");
 
     @Test
-    void mutangoAndDonPolloSoulsHaveTheirOwnModel() {
-        assertEquals("alma_mutango", BossSoulItem.modelFor("mutango").orElseThrow());
-        assertEquals("alma_don_pollo", BossSoulItem.modelFor("don-pollo").orElseThrow());
-        assertTrue(BossSoulItem.modelFor("another-boss").isEmpty());
+    void mutangoAndDonPolloRegisterTheirSoulModelEvenWhileOff() {
+        new MutangoModule(null);
+        new DonPollosModule(null);
+        assertEquals(new NamespacedKey("bigcasares", "alma_mutango"),
+            BossSoulItem.registeredModel(MutangoModule.SOUL_ID).orElseThrow());
+        assertEquals(new NamespacedKey("bigcasares", "alma_don_pollo"),
+            BossSoulItem.registeredModel(DonPollosModule.SOUL_ID).orElseThrow());
+        assertTrue(BossSoulItem.registeredModel("another-boss").isEmpty());
+    }
+
+    @Test
+    void aSoulIsRecognisedByItsPdcIdentityNotByItsModel() {
+        BossSoulItem.registerModel("probe-boss", new NamespacedKey("bigcasares", "probe"));
+        BossSoulItem.unregisterModel("probe-boss");
+        assertTrue(BossSoulItem.registeredModel("probe-boss").isEmpty());
+        assertFalse(BossSoulItem.isSoul(null));
     }
 
     @Test
