@@ -42,7 +42,7 @@ class ToxicMobModelAssetTest {
         assertEquals(128, model.getAsJsonObject("resolution").get("height").getAsInt());
 
         JsonArray elements = model.getAsJsonArray("elements");
-        assertTrue(elements.size() >= 15, "the spider needs its legs, feet and acid sac");
+        assertTrue(elements.size() >= 30, "toxic mutant needs a distinctive detailed silhouette");
         assertTrue(StreamSupport.stream(elements.spliterator(), false)
             .allMatch(element -> element.getAsJsonObject().get("type").getAsString().equals("cube")),
             "every element must be a box cube");
@@ -50,7 +50,8 @@ class ToxicMobModelAssetTest {
             .map(element -> element.getAsJsonObject().get("name").getAsString())
             .collect(Collectors.toSet());
         assertTrue(cubeNames.containsAll(Set.of(
-            "Head", "Neck", "Abdomen", "AcidSac"
+            "MutatedBody", "Jaw", "EyeLeft", "EyeRight",
+            "AcidSacCenter", "FrontClawLeft", "FrontClawRight", "DorsalSpikeCenter"
         )));
 
         assertValidAnimations(model);
@@ -106,8 +107,8 @@ class ToxicMobModelAssetTest {
         for (String key : List.of("toxic_brute", "toxic_spitter")) {
             JsonObject model = readModel(PACKAGED.resolve(key + ".bbmodel"));
             assertEquals(key, model.get("name").getAsString());
-            assertTrue(model.getAsJsonArray("elements").size() >= 12,
-                key + " needs its body, limbs and acid layer");
+            assertTrue(model.getAsJsonArray("elements").size() >= 20,
+                key + " needs its own detailed silhouette");
             assertValidAnimations(model);
 
             JsonObject texture = model.getAsJsonArray("textures").get(0).getAsJsonObject();
