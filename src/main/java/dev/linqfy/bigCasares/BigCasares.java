@@ -53,6 +53,7 @@ import dev.linqfy.bigCasares.modules.donpollos.DonPollosModule;
 import dev.linqfy.bigCasares.modules.caichet.CaiChetModule;
 import dev.linqfy.bigCasares.modules.mutango.MutangoModule;
 import dev.linqfy.bigCasares.modules.celular.CelularModule;
+import dev.linqfy.bigCasares.modules.relleno.RellenoModule;
 import dev.linqfy.bigCasares.modules.mobscaling.MobScalingModule;
 import dev.linqfy.bigCasares.modules.grapplinghook.GrapplingHookModule;
 import dev.linqfy.bigCasares.modules.glider.GliderModule;
@@ -126,6 +127,7 @@ public final class BigCasares extends JavaPlugin {
     private MutangoModule mutangoModule;
     private CaiChetModule caiChetModule;
     private CelularModule celularModule;
+    private RellenoModule rellenoModule;
     private CasinoModule casinoModule;
     private ForexModule forexModule;
     private AuctionHouseModule auctionHouseModule;
@@ -293,6 +295,10 @@ public final class BigCasares extends JavaPlugin {
         return celularModule;
     }
 
+    public RellenoModule getRellenoModule() {
+        return rellenoModule;
+    }
+
     public CasinoModule getCasinoModule() {
         return casinoModule;
     }
@@ -450,6 +456,7 @@ public final class BigCasares extends JavaPlugin {
         this.mutangoModule = new MutangoModule(this);
         this.caiChetModule = new CaiChetModule(this);
         this.celularModule = new CelularModule(this);
+        this.rellenoModule = new RellenoModule(this);
         this.casinoModule = new CasinoModule(this);
         this.auctionHouseModule = new AuctionHouseModule(this);
         this.grapplingHookModule = new GrapplingHookModule(this, javaModels);
@@ -552,6 +559,7 @@ public final class BigCasares extends JavaPlugin {
         moduleManager.register(mutangoModule);
         moduleManager.register(caiChetModule);
         moduleManager.register(celularModule);
+        moduleManager.register(rellenoModule);
         moduleManager.register(new SchizophreniaModule(this));
         moduleManager.register(shopModule);
         moduleManager.register(casinoModule);
@@ -757,6 +765,7 @@ public final class BigCasares extends JavaPlugin {
         donPollosModule = null;
         mutangoModule = null;
         celularModule = null;
+        rellenoModule = null;
         casinoModule = null;
         forexModule = null;
         auctionHouseModule = null;

@@ -1,0 +1,32 @@
+package dev.linqfy.bigCasares.modules.geyser;
+
+import dev.linqfy.bigCasares.modules.relleno.RellenoItem;
+
+import java.util.Arrays;
+import java.util.List;
+
+/** Geyser custom items for the filler items: each one keeps its own icon on Bedrock, on top of the same clock. */
+final class GeyserRellenoItems {
+
+    static final String BASE_ITEM = "minecraft:clock";
+    static final float CONSUME_SECONDS = 1.6f;
+
+    private GeyserRellenoItems() {
+    }
+
+    static List<GeyserCustomItemDefinition> definitions() {
+        return Arrays.stream(RellenoItem.values())
+            .map(item -> new GeyserCustomItemDefinition(
+                BASE_ITEM, item.itemModel(), item.itemModel(), item.bedrockIcon(), item.displayName(),
+                consumption(item.kind())))
+            .toList();
+    }
+
+    private static GeyserItemConsumption consumption(RellenoItem.Kind kind) {
+        return switch (kind) {
+            case FOOD -> new GeyserItemConsumption(CONSUME_SECONDS, GeyserItemConsumption.Animation.EAT);
+            case DRINK -> new GeyserItemConsumption(CONSUME_SECONDS, GeyserItemConsumption.Animation.DRINK);
+            case WEARABLE, JUNK -> null;
+        };
+    }
+}

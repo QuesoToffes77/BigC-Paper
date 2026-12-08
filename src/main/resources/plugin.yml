@@ -78,6 +78,10 @@ commands:
     description: Sign up for a tournament, leave it, see which ones are open, or check the running staff event
     usage: /<command> [torneo [grupo] | salir <torneo> | estado]
     permission: bigcasares.toffy.anotar
+  relleno:
+    description: Give the filler items that appear in structure chests
+    usage: /<command> give <item|todos> [amount] [player] | lista
+    permission: bigcasares.relleno.admin
   celular:
     description: Give a Celular (the phone that plays videos)
     usage: /<command> give [player]
@@ -275,6 +279,7 @@ permissions:
       bigcasares.jeremy.start: true
       bigcasares.jeremy.stop: true
       bigcasares.celular.admin: true
+      bigcasares.relleno.admin: true
       bigcasares.toffy.admin: true
       bigcasares.schizophrenia.admin: true
       bigcasares.casino.admin: true
@@ -480,6 +485,10 @@ permissions:
 
   bigcasares.celular.admin:
     description: Give Celular phones with /celular give
+    default: op
+
+  bigcasares.relleno.admin:
+    description: Give filler items with /relleno give
     default: op
 
   bigcasares.casino.admin:
