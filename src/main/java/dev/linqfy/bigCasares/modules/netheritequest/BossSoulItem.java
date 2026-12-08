@@ -21,6 +21,9 @@ public final class BossSoulItem {
      */
     private static final Map<String, NamespacedKey> REGISTERED_MODELS = new ConcurrentHashMap<>();
 
+    /** The key every soul carries; fixed so other modules can recognise souls without the quest module running. */
+    private static final NamespacedKey SOUL_KEY = new NamespacedKey("bigcasares", "boss_soul");
+
     private final NamespacedKey bossKey;
 
     public BossSoulItem(NamespacedKey bossKey) {
@@ -53,6 +56,20 @@ public final class BossSoulItem {
 
     public static void unregisterModel(String bossId) {
         REGISTERED_MODELS.remove(bossId);
+    }
+
+    /** The model a boss module registered for its soul, if any. */
+    static Optional<NamespacedKey> registeredModel(String bossId) {
+        return Optional.ofNullable(REGISTERED_MODELS.get(bossId));
+    }
+
+    /**
+     * Souls are built on echo shards, so every feature that spends, converts or drops echo shards by material has to
+     * skip them. It reads the soul's PDC identity, never its model, so souls made before a model existed still count.
+     */
+    public static boolean isSoul(ItemStack stack) {
+        return stack != null && stack.getType() == Material.ECHO_SHARD && stack.hasItemMeta()
+            && stack.getItemMeta().getPersistentDataContainer().has(SOUL_KEY, PersistentDataType.STRING);
     }
 
     public Optional<String> bossOf(ItemStack stack) {

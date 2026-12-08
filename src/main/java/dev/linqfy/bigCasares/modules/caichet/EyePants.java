@@ -6,6 +6,7 @@ import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import dev.linqfy.bigCasares.module.runtime.PlayerDataCheckpoint;
 import dev.linqfy.bigCasares.modules.auth.AuthReadiness;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
@@ -28,6 +29,8 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -326,7 +329,12 @@ final class EyePants implements Runnable, Listener {
 
             @Override
             public void persist() {
-                player.saveData();
+                String receipts = player.getPersistentDataContainer().get(RECEIPTS, PersistentDataType.STRING);
+                try {
+                    PlayerDataCheckpoint.save(player, RECEIPTS, receipts);
+                } catch (IOException failure) {
+                    throw new UncheckedIOException(failure);
+                }
             }
 
             @Override

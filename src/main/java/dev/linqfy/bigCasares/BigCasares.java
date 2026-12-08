@@ -24,6 +24,7 @@ import dev.linqfy.bigCasares.modules.geyser.BedrockShopForm;
 import dev.linqfy.bigCasares.modules.geyser.GeyserIntegrationModule;
 import dev.linqfy.bigCasares.modules.content.CustomContentModule;
 import dev.linqfy.bigCasares.modules.danger.DangerModule;
+import dev.linqfy.bigCasares.modules.dupes.DupeRestoreModule;
 import dev.linqfy.bigCasares.modules.domination.DominationModule;
 import dev.linqfy.bigCasares.modules.quadrants.QuadrantModule;
 import dev.linqfy.bigCasares.modules.dimension.DimensionModule;
@@ -512,6 +513,7 @@ public final class BigCasares extends JavaPlugin {
         this.shopModule.configureMenuTitleStyle(tideframeUiModule::style);
 
         moduleManager.register(resourcePackModule);
+        moduleManager.register(new DupeRestoreModule(this));
         moduleManager.register(tideframeUiModule);
         moduleManager.register(itemCatalogModule);
         moduleManager.register(new CopperAppleModule(this));
@@ -574,6 +576,9 @@ public final class BigCasares extends JavaPlugin {
 
     /** Matches an item against a vanilla id, a content id or a catalog id ({@code bigcasares:<id>}). */
     private boolean matchesItemId(org.bukkit.inventory.ItemStack stack, String id) {
+        if (id.startsWith("minecraft:") && dev.linqfy.bigCasares.modules.netheritequest.BossSoulItem.isSoul(stack)) {
+            return false; // a boss soul is not the vanilla echo shard it is built on
+        }
         if (stack == null || stack.getType().isAir()) {
             return false;
         }
