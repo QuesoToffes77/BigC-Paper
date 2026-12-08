@@ -15,8 +15,11 @@ import java.util.concurrent.ConcurrentHashMap;
 /** "Alma de Boss": dropped to the top three damage dealers of a boss; it remembers which boss it came from. */
 public final class BossSoulItem {
 
-    /** Bosses whose soul has its own resource-pack item model; every other soul keeps the plain echo shard. */
-    private static final Map<String, NamespacedKey> MODELS = new ConcurrentHashMap<>();
+    /**
+     * Item models that a boss module registers for its own soul (namespaced in that module's assets). Only the look
+     * changes: the soul is still an echo shard with the same boss key, so it counts and is protected like any other.
+     */
+    private static final Map<String, NamespacedKey> REGISTERED_MODELS = new ConcurrentHashMap<>();
 
     private final NamespacedKey bossKey;
 
@@ -34,7 +37,7 @@ public final class BossSoulItem {
             "§8Cada boss sirve para una sola pieza.",
             "§8Boss: " + bossId));
         meta.setEnchantmentGlintOverride(true);
-        NamespacedKey model = MODELS.get(bossId);
+        NamespacedKey model = REGISTERED_MODELS.get(bossId);
         if (model != null) {
             meta.setItemModel(model);
         }
@@ -45,11 +48,11 @@ public final class BossSoulItem {
 
     /** Lets a boss module give its soul its own item model (still an echo shard); remove it when the module stops. */
     public static void registerModel(String bossId, NamespacedKey model) {
-        MODELS.put(Objects.requireNonNull(bossId, "bossId"), Objects.requireNonNull(model, "model"));
+        REGISTERED_MODELS.put(Objects.requireNonNull(bossId, "bossId"), Objects.requireNonNull(model, "model"));
     }
 
     public static void unregisterModel(String bossId) {
-        MODELS.remove(bossId);
+        REGISTERED_MODELS.remove(bossId);
     }
 
     public Optional<String> bossOf(ItemStack stack) {

@@ -6,6 +6,7 @@ import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import dev.linqfy.bigCasares.modules.auth.AuthReadiness;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Material;
@@ -22,21 +23,25 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
-import java.util.HashSet;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.logging.Level;
 
 /**
  * Los Pantalones del Ojo, premio del ojo jefe del Sueño: pantalones completamente negros que se ponen como los de
  * armadura (sin dar armadura). Mientras los tenes puestos ves de noche, y en PvP marcan con el brillo de las flechas
  * espectrales a quien le pegas y a quien te pega, durante {@link #GLOW_TICKS} desde el ultimo golpe. Corre cada
- * {@link #PERIOD_TICKS} para la vision nocturna.
+ * {@link #PERIOD_TICKS} para la vision nocturna y para entregar los pantalones pendientes.
  */
 final class EyePants implements Runnable, Listener {
 
@@ -46,15 +51,21 @@ final class EyePants implements Runnable, Listener {
     static final long PERIOD_TICKS = 40;
     /** La vision nocturna se renueva antes de llegar a los 10 s, cuando el juego la empieza a hacer titilar. */
     static final int NIGHT_VISION_TICKS = 20 * 15;
-
-    /** Quienes tienen la vision nocturna por los pantalones (para sacarsela al quitarselos, y no la de una pocion). */
-    private final Set<UUID> seeing = new HashSet<>();
-
     /** Cada cuanto se dibuja la marca para quien juega desde Bedrock. */
     static final long MARK_PERIOD_TICKS = 10;
+    /** Hasta donde se ven las motas de la marca (en bloques). */
+    static final double MARK_VIEW_DISTANCE = 48;
 
-    /** A quienes marcaron los pantalones (siguen marcados mientras les dure el brillo). */
-    private final Set<UUID> marked = new HashSet<>();
+    /** Las victorias por entregar y los recibos de las entregadas, en los datos del jugador (ver EyePantsAwards). */
+    static final NamespacedKey AWARDS = new NamespacedKey("caichet", "eye_pants_awards");
+    static final NamespacedKey RECEIPTS = new NamespacedKey("caichet", "eye_pants_receipts");
+    /** La marca de antes (un si/no): se convierte en una adjudicacion al leerla. */
+    static final NamespacedKey LEGACY_PENDING = new NamespacedKey("caichet", "eye_pants_pending");
+
+    /** El tick en que se le puso a cada uno la vision nocturna de los pantalones (para reconocer la nuestra). */
+    private final Map<UUID, Integer> seeing = new HashMap<>();
+    /** Hasta que tick sigue marcado cada jugador. */
+    private final Map<UUID, Integer> marked = new HashMap<>();
 
     static ItemStack create() {
         ItemStack item = new ItemStack(Material.PAPER);
@@ -85,14 +96,22 @@ final class EyePants implements Runnable, Listener {
 
     @Override
     public void run() {
+        int now = Bukkit.getCurrentTick();
         for (Player player : Bukkit.getOnlinePlayers()) {
             UUID id = player.getUniqueId();
             if (wearing(player)) {
                 player.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, NIGHT_VISION_TICKS, 0, true,
                     false, true));
-                seeing.add(id);
-            } else if (seeing.remove(id)) {
-                removeOurNightVision(player);
+                seeing.put(id, now);
+            } else {
+                Integer since = seeing.remove(id);
+                if (since != null) {
+                    removeOurNightVision(player, now - since);
+                }
+            }
+            if (player.getPersistentDataContainer().has(AWARDS, PersistentDataType.STRING)
+                || player.getPersistentDataContainer().has(LEGACY_PENDING, PersistentDataType.BYTE)) {
+                deliverPending(player);
             }
         }
     }
@@ -116,28 +135,36 @@ final class EyePants implements Runnable, Listener {
     }
 
     private void mark(Player player) {
-        marked.add(player.getUniqueId());
         player.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, GLOW_TICKS, 0, false, false, true));
+        marked.put(player.getUniqueId(), Bukkit.getCurrentTick() + GLOW_TICKS);
     }
 
-    /** Bedrock no dibuja el brillo: quienes juegan desde ahi ven motas blancas sobre la cabeza del marcado. */
+    /**
+     * Bedrock no dibuja el brillo: quienes juegan desde ahi y estan cerca ven motas blancas sobre la cabeza del marcado.
+     * Cada marca vence a los {@link #GLOW_TICKS}, este conectado o no.
+     */
     void showMarks() {
-        for (Iterator<UUID> ids = marked.iterator(); ids.hasNext(); ) {
-            Player target = Bukkit.getPlayer(ids.next());
-            if (target == null) {
-                continue; // desconectado: el brillo vuelve con el
-            }
-            if (!target.hasPotionEffect(PotionEffectType.GLOWING)) {
-                ids.remove();
+        int now = Bukkit.getCurrentTick();
+        for (Iterator<Map.Entry<UUID, Integer>> entries = marked.entrySet().iterator(); entries.hasNext(); ) {
+            Map.Entry<UUID, Integer> entry = entries.next();
+            Player target = Bukkit.getPlayer(entry.getKey());
+            if (expired(entry.getValue(), now) || target == null || !target.hasPotionEffect(PotionEffectType.GLOWING)) {
+                entries.remove();
                 continue;
             }
+            var head = target.getLocation().add(0, target.getHeight() + 0.5, 0);
             for (Player viewer : Bedrock.in(target.getWorld())) {
-                if (!viewer.equals(target) && viewer.canSee(target)) {
-                    viewer.spawnParticle(Particle.DUST, target.getLocation().add(0, target.getHeight() + 0.5, 0),
-                        6, 0.1, 0.1, 0.1, 0, new Particle.DustOptions(Color.WHITE, 1.5f), true);
+                if (!viewer.equals(target) && viewer.canSee(target)
+                    && viewer.getLocation().distanceSquared(head) <= MARK_VIEW_DISTANCE * MARK_VIEW_DISTANCE) {
+                    viewer.spawnParticle(Particle.DUST, head, 6, 0.1, 0.1, 0.1, 0,
+                        new Particle.DustOptions(Color.WHITE, 1.5f), true);
                 }
             }
         }
+    }
+
+    static boolean expired(int until, int now) {
+        return now >= until;
     }
 
     private static Player attacker(Entity damager) {
@@ -152,50 +179,160 @@ final class EyePants implements Runnable, Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
+        // la vision nocturna se va sola en 15 s; la marca vence en showMarks
         seeing.remove(event.getPlayer().getUniqueId());
     }
 
-    /** Al apagar el modulo: se saca la vision nocturna que pusieron los pantalones (la de una pocion se queda). */
+    /** Al apagar el modulo: se saca la vision nocturna que pusieron los pantalones (la de otro origen se queda). */
     void removeAll() {
-        for (UUID id : seeing) {
-            Player player = Bukkit.getPlayer(id);
+        int now = Bukkit.getCurrentTick();
+        for (Map.Entry<UUID, Integer> entry : seeing.entrySet()) {
+            Player player = Bukkit.getPlayer(entry.getKey());
             if (player != null) {
-                removeOurNightVision(player);
+                removeOurNightVision(player, now - entry.getValue());
             }
         }
         seeing.clear();
         marked.clear();
     }
 
-    /** Solo la vision nocturna de los pantalones: ambiental y corta. La de una pocion no es ambiental. */
-    private static void removeOurNightVision(Player player) {
+    /**
+     * Solo la vision nocturna que pusieron los pantalones: se anoto el tick en que se puso, asi que tiene que ser la
+     * misma (nivel 0, ambiental, sin particulas) y durarle exactamente lo que le queda a la nuestra. Otra de otro origen
+     * (una pocion, otro modulo) no coincide y se queda.
+     */
+    private static void removeOurNightVision(Player player, int elapsed) {
         PotionEffect current = player.getPotionEffect(PotionEffectType.NIGHT_VISION);
-        if (current != null && current.isAmbient() && current.getDuration() <= NIGHT_VISION_TICKS) {
+        if (current != null && isOurs(current.getAmplifier(), current.isAmbient(), current.hasParticles(),
+            current.getDuration(), elapsed)) {
             player.removePotionEffect(PotionEffectType.NIGHT_VISION);
         }
     }
 
-    /** Los pantalones que no entraron en el inventario al vencer al ojo: se entregan al despertar. */
-    static final NamespacedKey PENDING = new NamespacedKey("caichet", "eye_pants_pending");
-
-    /** Da los pantalones; si no entran, quedan anotados en el jugador para darlos al despertar. */
-    static void award(Player player) {
-        if (player.getInventory().addItem(create()).isEmpty()) {
-            return;
-        }
-        player.getPersistentDataContainer().set(PENDING, PersistentDataType.BYTE, (byte) 1);
-        player.sendMessage(Component.text("Tenes el inventario lleno: los pantalones te esperan al despertar.",
-            NamedTextColor.GRAY));
+    static boolean isOurs(int amplifier, boolean ambient, boolean particles, int duration, int elapsed) {
+        int expected = NIGHT_VISION_TICKS - elapsed;
+        return amplifier == 0 && ambient && !particles && expected > 0 && Math.abs(duration - expected) <= 1;
     }
 
-    /** Al despertar (ya en el mundo normal): los pantalones pendientes, al inventario o a los pies. */
+    // ------------------------------------------------------------------ entrega
+
+    /** La adjudicacion de una victoria: la misma pelea y el mismo jugador dan siempre el mismo id. */
+    static UUID awardId(UUID fight, UUID player) {
+        return UUID.nameUUIDFromBytes(("ojo-pantalones:" + fight + ":" + player).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Gano una pelea: anota una adjudicacion mas (cada victoria es un par de pantalones). Se entregan ya afuera del
+     * Sueño, al despertar o en la proxima vuelta de {@link #run} si no habia lugar.
+     */
+    static void award(Player player, UUID fight) {
+        EyePantsAwards.add(ledger(player), awardId(fight, player.getUniqueId()));
+    }
+
+    /**
+     * Entrega los pantalones pendientes que entren. Espera si esta muerto, sigue en el Sueño o su inventario no es el
+     * suyo en este momento (login sin terminar, duelo: AuthReadiness), y no tira nada al piso.
+     */
     static void deliverPending(Player player) {
-        if (!player.getPersistentDataContainer().has(PENDING, PersistentDataType.BYTE)) {
+        migrateLegacy(player);
+        if (!player.isOnline() || player.isDead() || DreamWorld.isDream(player.getWorld())
+            || !AuthReadiness.ready(CaiChetRuntime.plugin(), player)) {
             return;
         }
-        player.getPersistentDataContainer().remove(PENDING);
-        for (ItemStack rest : player.getInventory().addItem(create()).values()) {
-            player.getWorld().dropItem(player.getLocation(), rest);
+        EyePantsAwards.Ledger ledger = ledger(player);
+        if (ledger.pending().isEmpty()) {
+            return;
         }
+        int delivered;
+        try {
+            delivered = EyePantsAwards.claimAll(ledger, target(player));
+        } catch (RuntimeException failure) {
+            CaiChetRuntime.logger().log(Level.WARNING, "[CaiChet] No se pudieron entregar los pantalones de "
+                + player.getName() + ", se reintenta", failure);
+            return;
+        }
+        if (delivered > 0) {
+            player.sendMessage(Component.text(delivered == 1 ? "Recibiste los Pantalones del Ojo."
+                : "Recibiste " + delivered + " Pantalones del Ojo.", NamedTextColor.LIGHT_PURPLE));
+        }
+        if (!ledger.pending().isEmpty() && delivered == 0 && player.getInventory().firstEmpty() < 0) {
+            player.sendActionBar(Component.text("Tenes Pantalones del Ojo esperando: libera lugar en el inventario.",
+                NamedTextColor.GRAY));
+        }
+    }
+
+    /** La marca vieja (un si/no) pasa a ser una adjudicacion con un id que sale del jugador. */
+    private static void migrateLegacy(Player player) {
+        PersistentDataContainer data = player.getPersistentDataContainer();
+        if (data.has(LEGACY_PENDING, PersistentDataType.BYTE)) {
+            EyePantsAwards.add(ledger(player), awardId(new UUID(0, 0), player.getUniqueId()));
+            data.remove(LEGACY_PENDING);
+        }
+    }
+
+    private static EyePantsAwards.Ledger ledger(Player player) {
+        PersistentDataContainer data = player.getPersistentDataContainer();
+        return new EyePantsAwards.Ledger() {
+            @Override
+            public Set<UUID> pending() {
+                return EyePantsAwards.parse(data.get(AWARDS, PersistentDataType.STRING));
+            }
+
+            @Override
+            public void setPending(Set<UUID> pending) {
+                if (pending.isEmpty()) {
+                    data.remove(AWARDS);
+                } else {
+                    data.set(AWARDS, PersistentDataType.STRING, EyePantsAwards.format(pending));
+                }
+            }
+
+            @Override
+            public Set<UUID> receipts() {
+                return EyePantsAwards.parse(data.get(RECEIPTS, PersistentDataType.STRING));
+            }
+
+            @Override
+            public void setReceipts(Set<UUID> receipts) {
+                data.set(RECEIPTS, PersistentDataType.STRING, EyePantsAwards.format(receipts));
+            }
+        };
+    }
+
+    private static EyePantsAwards.Target target(Player player) {
+        return new EyePantsAwards.Target() {
+            private ItemStack[] before = new ItemStack[0];
+
+            @Override
+            public boolean hasRoom() {
+                return player.getInventory().firstEmpty() >= 0;
+            }
+
+            @Override
+            public void begin() {
+                ItemStack[] contents = player.getInventory().getStorageContents();
+                before = new ItemStack[contents.length];
+                for (int i = 0; i < contents.length; i++) {
+                    before[i] = contents[i] == null ? null : contents[i].clone();
+                }
+            }
+
+            @Override
+            public void give() {
+                if (!player.getInventory().addItem(create()).isEmpty()) {
+                    throw new IllegalStateException("no entraron los pantalones");
+                }
+            }
+
+            @Override
+            public void persist() {
+                player.saveData();
+            }
+
+            @Override
+            public void rollback() {
+                player.getInventory().setStorageContents(before);
+            }
+        };
     }
 }

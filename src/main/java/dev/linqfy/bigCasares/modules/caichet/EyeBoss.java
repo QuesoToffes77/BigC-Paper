@@ -73,6 +73,8 @@ final class EyeBoss {
     private enum State { APPEAR, HOVER, CHARGE, SWOOP, DYING }
 
     private final Plugin plugin;
+    /** Esta pelea (cada victoria es una adjudicacion de pantalones propia). */
+    private final java.util.UUID fight = java.util.UUID.randomUUID();
     final Player owner;
     private final ItemDisplay body;
     private final ItemDisplay wingL;
@@ -328,10 +330,11 @@ final class EyeBoss {
 
     /** El premio sale en cada victoria: cuanto mas equipo, mas cuesta ganarla (ver {@link EyeDifficulty}). */
     private void reward() {
-        // los pantalones (si no entran, se dan al despertar, ya afuera del Sueño) y su alma de boss, que reparte el
+        // los pantalones (se entregan al despertar, ya afuera del Sueño, o cuando haya lugar) y su alma de boss, que reparte el
         // modulo de misiones de netherita como la de los demas bosses
-        EyePants.award(owner);
-        owner.sendMessage(Component.text("Conseguiste los Pantalones del Ojo.", NamedTextColor.LIGHT_PURPLE));
+        EyePants.award(owner, fight);
+        owner.sendMessage(Component.text("Ganaste los Pantalones del Ojo: los recibis al despertar.",
+                NamedTextColor.LIGHT_PURPLE));
         CaiChetRuntime.plugin().awardBossSouls(SOUL_ID, SOUL_NAME, Map.of(owner.getUniqueId(), (double) hits));
     }
 
