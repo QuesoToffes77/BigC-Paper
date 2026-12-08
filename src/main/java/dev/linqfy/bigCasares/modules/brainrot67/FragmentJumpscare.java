@@ -27,6 +27,9 @@ import java.util.function.Predicate;
  * Se usa el "camera overlay" de un item en la cabeza, que el cliente estira a toda la pantalla (como la calabaza). El
  * item es solo para la pantalla: se le manda al propio jugador con {@code sendEquipmentChange}, nunca entra en su
  * inventario del servidor, asi que su casco no se toca ni se puede perder.
+ * <p>
+ * La imagen (textures/misc/solicitud_trabajo*.png) viene del meme clasico de la solicitud de trabajo; la planilla que
+ * se ve en el meme lleva el logo de eForms.
  */
 final class FragmentJumpscare {
 

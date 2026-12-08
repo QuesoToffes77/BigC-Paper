@@ -126,11 +126,10 @@ class Brainrot67Test {
     }
 
     @Test
-    void chestplateProtectsLikeNetherite() {
-        assertEquals(8.0, FragmentItems.NETHERITE_ARMOR);
-        assertEquals(3.0, FragmentItems.NETHERITE_TOUGHNESS);
-        assertEquals(0.1, FragmentItems.NETHERITE_KNOCKBACK_RESISTANCE);
-        assertEquals(592, FragmentItems.NETHERITE_DURABILITY);
+    void chestplateSitsBetweenIronAndDiamond() {
+        assertTrue(FragmentItems.ARMOR > 6.0 && FragmentItems.ARMOR < 8.0);
+        assertTrue(FragmentItems.TOUGHNESS > 0.0 && FragmentItems.TOUGHNESS < 2.0);
+        assertTrue(FragmentItems.DURABILITY > 240 && FragmentItems.DURABILITY < 528);
     }
 
     @Test

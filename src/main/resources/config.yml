@@ -2553,7 +2553,7 @@ brainrot67:
   # Mundos donde aparecen; vacío = solo el mundo principal.
   worlds: []
   pechera:
-    # Además de la armadura de netherite, daño que recibe de mobs vanilla quien la lleva (0.85 = 15% menos).
+    # Además de la armadura (entre hierro y diamante), daño que recibe de mobs vanilla quien la lleva (0.85 = 15% menos).
     mob-damage-multiplier: 0.85
     # Hambre que gasta (0.6 = 40% menos).
     hunger-multiplier: 0.6

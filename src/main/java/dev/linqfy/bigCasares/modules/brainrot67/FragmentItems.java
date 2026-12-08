@@ -25,24 +25,21 @@ final class FragmentItems {
 
     static final String FRAGMENT = "fragmento_coleccion";
     static final String CHESTPLATE = "pechera_coleccionista";
-    /** Lo mismo que una pechera de netherite: armadura, dureza, resistencia al empuje y durabilidad. */
-    static final double NETHERITE_ARMOR = 8.0;
-    static final double NETHERITE_TOUGHNESS = 3.0;
-    static final double NETHERITE_KNOCKBACK_RESISTANCE = 0.1;
-    static final int NETHERITE_DURABILITY = 592;
+    /** A mitad de camino entre la pechera de hierro (6 / 0 / 240) y la de diamante (8 / 2 / 528). */
+    static final double ARMOR = 7.0;
+    static final double TOUGHNESS = 1.0;
+    static final int DURABILITY = 384;
 
     private final NamespacedKey itemKey;
     private final NamespacedKey recipeKey;
     private final NamespacedKey armorKey;
     private final NamespacedKey toughnessKey;
-    private final NamespacedKey knockbackKey;
 
     FragmentItems(Plugin plugin) {
         this.itemKey = new NamespacedKey(plugin, "fragment_item");
         this.recipeKey = new NamespacedKey(plugin, "pechera_coleccionista");
         this.armorKey = new NamespacedKey(plugin, "pechera_coleccionista_armor");
         this.toughnessKey = new NamespacedKey(plugin, "pechera_coleccionista_toughness");
-        this.knockbackKey = new NamespacedKey(plugin, "pechera_coleccionista_knockback");
     }
 
     NamespacedKey recipeKey() {
@@ -64,8 +61,8 @@ final class FragmentItems {
     }
 
     ItemStack chestplate() {
-        // una pechera de diamante por debajo: en Bedrock se ve como tal y no se tiñe ni se lava como la de cuero
-        ItemStack item = new ItemStack(Material.DIAMOND_CHESTPLATE);
+        // de hierro por debajo: no cuenta como set de diamante (lluvia acida) ni se puede subir a netherite
+        ItemStack item = new ItemStack(Material.IRON_CHESTPLATE);
         ItemMeta meta = item.getItemMeta();
         meta.setItemModel(new NamespacedKey("bigcasares", CHESTPLATE));
         // puesta se ve con su capa (resourcepack/java/assets/bigcasares/equipment/pechera_coleccionista.json)
@@ -76,15 +73,14 @@ final class FragmentItems {
         meta.setDisplayName("§6§lPechera del Coleccionista");
         meta.setLore(List.of(
             "§7Hecha con los " + FragmentPolicy.FRAGMENTS_PER_CHESTPLATE + " fragmentos.",
-            "§aProtege como una de netherite.",
+            "§aProtege más que el hierro, menos que el diamante.",
             "§aMenos daño de los mobs.",
             "§aDa menos hambre."));
-        // los modificadores reemplazan los de diamante: protege como una de netherite
-        chest(meta, Attribute.ARMOR, armorKey, NETHERITE_ARMOR);
-        chest(meta, Attribute.ARMOR_TOUGHNESS, toughnessKey, NETHERITE_TOUGHNESS);
-        chest(meta, Attribute.KNOCKBACK_RESISTANCE, knockbackKey, NETHERITE_KNOCKBACK_RESISTANCE);
+        // los modificadores reemplazan los de hierro
+        chest(meta, Attribute.ARMOR, armorKey, ARMOR);
+        chest(meta, Attribute.ARMOR_TOUGHNESS, toughnessKey, TOUGHNESS);
         if (meta instanceof Damageable damageable) {
-            damageable.setMaxDamage(NETHERITE_DURABILITY);
+            damageable.setMaxDamage(DURABILITY);
         }
         meta.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, CHESTPLATE);
         item.setItemMeta(meta);

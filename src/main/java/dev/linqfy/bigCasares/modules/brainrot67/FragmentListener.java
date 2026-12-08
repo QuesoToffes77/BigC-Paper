@@ -18,6 +18,7 @@ import org.bukkit.event.entity.EntityDropItemEvent;
 import org.bukkit.event.entity.EntityExhaustionEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityTransformEvent;
+import org.bukkit.event.inventory.PrepareAnvilEvent;
 import org.bukkit.event.inventory.PrepareGrindstoneEvent;
 import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.inventory.PrepareSmithingEvent;
@@ -103,11 +104,13 @@ final class FragmentListener implements Listener {
             return;
         }
         event.getDrops().clear();
-        event.getDrops().add(items.fragment(1));
-        event.setDroppedExp(10);
+        event.setDroppedExp(0);
         runtime.died(event.getEntity());
+        // solo premia si la mato un jugador (a mano, con proyectil o con su lobo): ni caidas, ni lava, ni /kill
         Player killer = event.getEntity().getKiller();
         if (killer != null) {
+            event.getDrops().add(items.fragment(1));
+            event.setDroppedExp(10);
             onKill.accept(killer);
         }
     }
@@ -185,10 +188,26 @@ final class FragmentListener implements Listener {
         }
     }
 
-    /** El retazo tambien es material de decoracion de armadura (es amatista): no se puede gastar ahi. */
+    /**
+     * En la mesa de herreria no entra ninguno de los dos: ni mejoras ni decoraciones para la pechera, y el retazo (que
+     * es amatista, material de decoracion) no se puede gastar ahi.
+     */
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPrepareSmithing(PrepareSmithingEvent event) {
-        if (usesFragment(event.getInventory().getContents())) {
+        ItemStack[] contents = event.getInventory().getContents();
+        if (usesFragment(contents) || usesChestplate(contents)) {
+            event.setResult(null);
+        }
+    }
+
+    /**
+     * En el yunque la pechera se puede renombrar, reparar y encantar; lo que no se puede es sacrificarla en el segundo
+     * lugar, y el retazo no repara nada.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPrepareAnvil(PrepareAnvilEvent event) {
+        ItemStack second = event.getInventory().getItem(1);
+        if (items.isChestplate(second) || items.isFragment(second)) {
             event.setResult(null);
         }
     }
