@@ -198,17 +198,18 @@ public final class MythicMobs implements Listener {
 
     /** Vivos y cargados (para los topes de spawn). */
     public int countNearby(Location center, double radius, boolean dungeonOnly) {
+        return countAround(center, radius, entity -> tracked.containsKey(entity.getUniqueId()) && entity.isValid()
+            && (!dungeonOnly || keys.isDungeonSpawn(entity)));
+    }
+
+    /**
+     * Cuenta dentro de la esfera usando el indice por zona del mundo: el costo depende de las entidades cercanas y no
+     * de cuantos mobs miticos haya cargados en otros chunks.
+     */
+    static int countAround(Location center, double radius, Predicate<Entity> counts) {
         double squared = radius * radius;
-        int count = 0;
-        for (Tracked mob : tracked.values()) {
-            LivingEntity entity = mob.entity;
-            if (entity.isValid() && entity.getWorld().equals(center.getWorld())
-                && entity.getLocation().distanceSquared(center) <= squared
-                && (!dungeonOnly || keys.isDungeonSpawn(entity))) {
-                count++;
-            }
-        }
-        return count;
+        return center.getWorld().getNearbyEntities(center, radius, radius, radius,
+            entity -> counts.test(entity) && entity.getLocation().distanceSquared(center) <= squared).size();
     }
 
     /** Toma los mobs marcados que ya estan cargados (al prender el modulo o tras /bc reload). */

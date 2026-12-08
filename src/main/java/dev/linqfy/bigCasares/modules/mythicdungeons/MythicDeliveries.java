@@ -11,14 +11,17 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.persistence.PersistentDataType;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -30,22 +33,45 @@ import java.util.logging.Logger;
  * inventario es el real, y si no queda en {@link MythicPendingDeliveries}. "Real" quiere decir que ya paso el login
  * (el inventario de un jugador sin loguear se reemplaza despues por el guardado) y que no esta retenido por otro
  * modulo (duelos, arenas de staff): {@code ready}. Lo guardado se reintenta al entrar, al loguearse, al reaparecer y
- * cada pocos segundos para los conectados. Con el inventario lleno lo que no entra cae a sus pies.
+ * cada pocos segundos para los conectados.
+ * <p>
+ * Toda entrega pasa primero por el diario. Despues se aplican items, experiencia y un recibo con su id, y los tres se
+ * guardan juntos en los datos del jugador ({@link PlayerDataCheckpoint}); recien con eso confirmado se borra del
+ * diario. Si el proceso se corta antes del guardado no quedo nada y se vuelve a dar; si se corta despues, el recibo
+ * guardado dice que los items y la experiencia ya estan y solo se borra el pendiente. Con el inventario sin lugar la
+ * entrega espera entera: nada cae al piso, donde no la cubre el recibo.
  */
 final class MythicDeliveries implements Listener, MythicSummoners.SummonEscrow {
 
     /** Recibos de los Invocadores descontados, guardados con el inventario del jugador (los ultimos 16). */
     static final NamespacedKey DEBITS = new NamespacedKey("bigcasares", "mythic_summoner_debits");
     private static final int KEPT_RECEIPTS = 16;
+    /** Recibos de las entregas ya aplicadas que todavia pueden figurar en el diario. */
+    static final NamespacedKey DELIVERED = new NamespacedKey("bigcasares", "mythic_delivery_receipts");
+
+    /** Guarda el recibo junto con el resto de los datos del jugador y confirma que quedo en disco. */
+    @FunctionalInterface
+    interface Checkpoint {
+        void save(Player player, NamespacedKey key, String receipt) throws IOException;
+    }
 
     private final Server server;
     private final MythicPendingDeliveries pending;
     private final Function<String, Optional<ItemStack>> catalog;
     private final Logger logger;
     private final Predicate<Player> ready;
+    private final Checkpoint checkpoint;
+    /** Entregas por las que ya se aviso (sin lugar o sin poder guardar), para no repetirlo en cada reintento. */
+    private final Set<UUID> warned = new HashSet<>();
 
     MythicDeliveries(Server server, MythicPendingDeliveries pending, Function<String, Optional<ItemStack>> catalog,
                      Logger logger, Predicate<Player> ready) {
+        this(server, pending, catalog, logger, ready, PlayerDataCheckpoint::save);
+    }
+
+    MythicDeliveries(Server server, MythicPendingDeliveries pending, Function<String, Optional<ItemStack>> catalog,
+                     Logger logger, Predicate<Player> ready, Checkpoint checkpoint) {
+        this.checkpoint = Objects.requireNonNull(checkpoint, "checkpoint");
         this.ready = Objects.requireNonNull(ready, "ready");
         this.server = Objects.requireNonNull(server, "server");
         this.pending = Objects.requireNonNull(pending, "pending");
@@ -81,23 +107,36 @@ final class MythicDeliveries implements Listener, MythicSummoners.SummonEscrow {
 
     /** Los recibos que trae el inventario guardado del jugador. */
     static List<String> receipts(Player player) {
-        String raw = player.getPersistentDataContainer().get(DEBITS, PersistentDataType.STRING);
+        return receipts(player, DEBITS);
+    }
+
+    private static List<String> receipts(Player player, NamespacedKey key) {
+        String raw = player.getPersistentDataContainer().get(key, PersistentDataType.STRING);
         return raw == null || raw.isBlank() ? List.of() : List.of(raw.split(","));
     }
 
     /** Termina la garantia: sin derrota el Invocador vuelve a quien lo uso; con derrota se descarta. */
     void settleSummoner(UUID bossInstanceId, boolean defeated) {
-        pending.settle(bossInstanceId).filter(held -> !defeated).ifPresent(this::deliver);
+        if (defeated) {
+            pending.settle(bossInstanceId);
+        } else {
+            pending.release(bossInstanceId).ifPresent(this::handIfPossible);
+        }
     }
 
-    /** Da la entrega ahora si el jugador esta conectado; si no, la guarda para cuando entre. */
+    /** Anota la entrega en el diario y la da ya si el jugador puede recibirla; si no, espera a que entre. */
     void deliver(MythicPendingDeliveries.Delivery delivery) {
+        pending.add(delivery);
+        handIfPossible(delivery);
+    }
+
+    private void handIfPossible(MythicPendingDeliveries.Delivery delivery) {
         Player player = server.getPlayer(delivery.playerId());
-        if (player != null && canReceive(player) && give(player, delivery, false)) {
+        if (player != null && canReceive(player)) {
+            hand(player, delivery, false);
             return;
         }
-        pending.add(delivery);
-        logger.info("[Mazmorras] " + delivery.playerId() + " no estaba conectado: " + describe(delivery)
+        logger.info("[Mazmorras] " + delivery.playerId() + " no puede recibirlo ahora: " + describe(delivery)
             + " queda guardado para cuando entre.");
     }
 
@@ -136,13 +175,7 @@ final class MythicDeliveries implements Listener, MythicSummoners.SummonEscrow {
             return;
         }
         for (MythicPendingDeliveries.Delivery delivery : pending.pending(player.getUniqueId())) {
-            List<ItemStack> stacks = stacks(delivery);
-            if (stacks == null) {
-                continue; // el catalogo no puede crear el item ahora: queda pendiente
-            }
-            if (pending.take(delivery.id())) {
-                hand(player, delivery, stacks, true);
-            }
+            hand(player, delivery, true);
         }
     }
 
@@ -150,24 +183,67 @@ final class MythicDeliveries implements Listener, MythicSummoners.SummonEscrow {
         return player.isOnline() && !player.isDead() && ready.test(player);
     }
 
-    private boolean give(Player player, MythicPendingDeliveries.Delivery delivery, boolean late) {
-        List<ItemStack> stacks = stacks(delivery);
-        if (stacks == null) {
-            return false;
+    private void hand(Player player, MythicPendingDeliveries.Delivery delivery, boolean late) {
+        String id = delivery.id().toString();
+        List<String> applied = receipts(player, DELIVERED);
+        boolean applying = !applied.contains(id);
+        if (applying) {
+            List<ItemStack> stacks = stacks(delivery);
+            if (stacks == null) {
+                return; // el catalogo no puede crear el item ahora: queda pendiente
+            }
+            if (!addAll(player, stacks)) {
+                if (warned.add(delivery.id())) {
+                    player.sendMessage("§eTenés " + describe(delivery)
+                        + " esperando: hacé lugar en el inventario.");
+                }
+                return;
+            }
+            if (delivery.xp() > 0) {
+                player.giveExp(delivery.xp());
+            }
         }
-        hand(player, delivery, stacks, late);
+        // solo hacen falta los recibos de lo que el diario todavia tiene
+        Set<String> open = new HashSet<>();
+        pending.pending(player.getUniqueId()).forEach(entry -> open.add(entry.id().toString()));
+        List<String> kept = new ArrayList<>(applied.stream().filter(open::contains).toList());
+        if (!kept.contains(id)) {
+            kept.add(id);
+        }
+        try {
+            checkpoint.save(player, DELIVERED, String.join(",", kept));
+            pending.take(delivery.id());
+        } catch (IOException failure) {
+            // queda en el diario; con el recibo puesto el reintento solo vuelve a guardar, sin dar nada de nuevo
+            if (warned.add(delivery.id())) {
+                logger.log(Level.WARNING, "[Mazmorras] No se pudo confirmar " + describe(delivery) + " de "
+                    + player.getName(), failure);
+            }
+        }
+        if (applying) {
+            announce(player, delivery, late);
+        }
+    }
+
+    /** Todo o nada: si algo no entra, el inventario queda como estaba. */
+    private static boolean addAll(Player player, List<ItemStack> stacks) {
+        if (stacks.isEmpty()) {
+            return true;
+        }
+        PlayerInventory inventory = player.getInventory();
+        ItemStack[] before = Arrays.stream(inventory.getStorageContents())
+            .map(stack -> stack == null ? null : stack.clone())
+            .toArray(ItemStack[]::new);
+        for (ItemStack stack : stacks) {
+            if (!inventory.addItem(stack.clone()).isEmpty()) {
+                inventory.setStorageContents(before);
+                return false;
+            }
+        }
         return true;
     }
 
-    private void hand(Player player, MythicPendingDeliveries.Delivery delivery, List<ItemStack> stacks,
-                      boolean late) {
-        if (delivery.xp() > 0) {
-            player.giveExp(delivery.xp());
-        }
-        for (ItemStack stack : stacks) {
-            player.getInventory().addItem(stack).values()
-                .forEach(left -> player.getWorld().dropItemNaturally(player.getLocation(), left));
-        }
+    private static void announce(Player player, MythicPendingDeliveries.Delivery delivery, boolean late) {
         MythicCulture.MythicBoss boss = delivery.culture().requireBoss();
         String prefix = late ? "§7(mientras no estabas) " : "";
         player.sendMessage(switch (delivery.kind()) {

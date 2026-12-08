@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.mythicdungeons;
 
+import dev.linqfy.bigCasares.module.runtime.PlayerDataCheckpoint;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -99,6 +100,17 @@ final class MythicPendingDeliveries {
         Delivery held = escrow.remove(bossInstanceId);
         if (held != null) {
             orphans.remove(bossInstanceId);
+            persist();
+        }
+        return Optional.ofNullable(held);
+    }
+
+    /** Pasa el Invocador de la garantia a las entregas pendientes en una sola escritura. */
+    synchronized Optional<Delivery> release(UUID bossInstanceId) {
+        Delivery held = escrow.remove(bossInstanceId);
+        if (held != null) {
+            orphans.remove(bossInstanceId);
+            pending.put(held.id(), held);
             persist();
         }
         return Optional.ofNullable(held);
@@ -249,6 +261,7 @@ final class MythicPendingDeliveries {
             }
             Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
             Files.writeString(temporary, yaml.saveToString(), StandardCharsets.UTF_8);
+            PlayerDataCheckpoint.forceFile(temporary);
             try {
                 Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException unsupported) {
