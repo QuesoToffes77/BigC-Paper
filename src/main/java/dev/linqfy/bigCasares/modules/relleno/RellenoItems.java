@@ -36,6 +36,8 @@ final class RellenoItems {
     static final int FOOD_NUTRITION = 4;
     static final float FOOD_SATURATION = 2.4f;
     static final float CONSUME_SECONDS = 1.6f;
+    /** Una pitada larga. */
+    static final float SMOKE_SECONDS = 2.4f;
 
     private final Plugin plugin;
     private final NamespacedKey idKey;
@@ -70,6 +72,12 @@ final class RellenoItems {
                 .sound(Key.key("minecraft", "entity.generic.drink"))
                 .hasConsumeParticles(false)
                 .build());
+            case SMOKE -> stack.setData(DataComponentTypes.CONSUMABLE, Consumable.consumable()
+                .consumeSeconds(SMOKE_SECONDS)
+                .animation(ItemUseAnimation.TOOT_HORN)
+                .sound(Key.key("minecraft", "block.candle.extinguish"))
+                .hasConsumeParticles(false)
+                .build());
             case JUNK -> {
             }
         }
@@ -98,6 +106,7 @@ final class RellenoItems {
         return switch (item.kind()) {
             case WEARABLE -> "Se pone en la cabeza.";
             case FOOD -> "Llena lo mismo que una manzana.";
+            case SMOKE -> "Pega fuerte. Muy fuerte.";
             case DRINK, JUNK -> NOTHING_LORE;
         };
     }

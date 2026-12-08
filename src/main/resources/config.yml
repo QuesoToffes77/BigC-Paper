@@ -343,6 +343,11 @@ relleno:
     second-chance: 0.2
     # Tope por cofre; nunca más de 2.
     max-per-chest: 2
+  porro:
+    # Al fumarlo: segundos de náuseas.
+    nausea-seconds: 60
+    # Segundos con caras temblando en la pantalla (solo Java; 0 las apaga).
+    faces-seconds: 20
 
 celular:
   # Receta: 8 lingotes de hierro alrededor y 1 vidrio en el medio.

@@ -25,6 +25,8 @@ class GeyserRellenoItemsTest {
                     definition.consumption());
                 case DRINK -> assertEquals(new GeyserItemConsumption(1.6f, GeyserItemConsumption.Animation.DRINK),
                     definition.consumption());
+                case SMOKE -> assertEquals(new GeyserItemConsumption(2.4f, GeyserItemConsumption.Animation.DRINK),
+                    definition.consumption());
                 default -> assertNull(definition.consumption(), item.id());
             }
         }

@@ -10,6 +10,7 @@ final class GeyserRellenoItems {
 
     static final String BASE_ITEM = "minecraft:clock";
     static final float CONSUME_SECONDS = 1.6f;
+    static final float SMOKE_SECONDS = 2.4f;
 
     private GeyserRellenoItems() {
     }
@@ -26,6 +27,8 @@ final class GeyserRellenoItems {
         return switch (kind) {
             case FOOD -> new GeyserItemConsumption(CONSUME_SECONDS, GeyserItemConsumption.Animation.EAT);
             case DRINK -> new GeyserItemConsumption(CONSUME_SECONDS, GeyserItemConsumption.Animation.DRINK);
+            // Bedrock no tiene una animacion de fumar: se lleva a la boca como una bebida
+            case SMOKE -> new GeyserItemConsumption(SMOKE_SECONDS, GeyserItemConsumption.Animation.DRINK);
             case WEARABLE, JUNK -> null;
         };
     }

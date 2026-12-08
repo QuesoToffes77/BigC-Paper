@@ -5,6 +5,7 @@ import dev.linqfy.bigCasares.module.PluginModule;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.entity.Player;
 
 /** Objetos de relleno que aparecen, raros, en los cofres de las estructuras del mundo. */
 public final class RellenoModule implements PluginModule {
@@ -39,6 +40,12 @@ public final class RellenoModule implements PluginModule {
         RellenoItems items = new RellenoItems(plugin);
         BukkitRuntimeRegistrations registrations = new BukkitRuntimeRegistrations(plugin, scope);
         registrations.registerListener("relleno-loot", new RellenoListener(new RellenoLoot(settings), items));
+
+        RellenoViajeSettings viajeSettings = RellenoViajeSettings.from(plugin.getConfig());
+        RellenoViaje viaje = new RellenoViaje(items, viajeSettings, plugin::resolvePlayerPlatform,
+            RellenoViaje::nausea, Player::showTitle);
+        registrations.registerListener("relleno-porro", viaje);
+        registrations.scheduleRepeating("relleno-porro-caras", () -> viaje.tick(plugin.getServer()::getPlayer), 1L, 1L);
 
         PluginCommand pluginCommand = plugin.getCommand("relleno");
         if (pluginCommand == null) {

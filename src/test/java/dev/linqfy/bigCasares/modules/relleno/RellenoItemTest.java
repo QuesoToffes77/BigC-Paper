@@ -36,7 +36,8 @@ class RellenoItemTest {
         assertEquals(Set.of("alfajor", "bizcochitos", "medialunas", "milanesa", "chorizo", "choripan", "facturas"),
             idsOf(Kind.FOOD));
         assertEquals(Set.of("matcha", "mate", "fernet", "manaos"), idsOf(Kind.DRINK));
-        assertEquals(11, idsOf(Kind.JUNK).size());
+        assertEquals(Set.of("porro"), idsOf(Kind.SMOKE));
+        assertEquals(10, idsOf(Kind.JUNK).size());
     }
 
     @Test

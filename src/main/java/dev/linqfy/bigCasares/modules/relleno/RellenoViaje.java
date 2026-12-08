@@ -1,0 +1,121 @@
+package dev.linqfy.bigCasares.modules.relleno;
+
+import dev.linqfy.bigCasares.platform.ClientPlatform;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.ShadowColor;
+import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.title.Title;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
+
+/**
+ * Fumarse un porro: muchas náuseas y, en Java, caras que aparecen y tiemblan en la pantalla un rato. Bedrock no tiene
+ * la fuente con las caras: ahí son solo las náuseas.
+ */
+final class RellenoViaje implements Listener {
+
+    static final Key FONT = Key.key(RellenoItem.NAMESPACE, "caras");
+
+    private final RellenoItems items;
+    private final RellenoViajeSettings settings;
+    private final Function<UUID, ClientPlatform> platforms;
+    /** Pone las náuseas (jugador, ticks); afuera de los tests es {@link #nausea}. */
+    private final BiConsumer<Player, Integer> nausea;
+    /** Muestra un título; afuera de los tests es {@code Player#showTitle}. */
+    private final BiConsumer<Player, Title> titles;
+    /** Jugador -> tick en que se termina su viaje de caras. */
+    private final Map<UUID, Integer> trips = new HashMap<>();
+    private int tick;
+
+    RellenoViaje(RellenoItems items, RellenoViajeSettings settings, Function<UUID, ClientPlatform> platforms,
+                 BiConsumer<Player, Integer> nausea, BiConsumer<Player, Title> titles) {
+        this.items = items;
+        this.settings = settings;
+        this.platforms = platforms;
+        this.nausea = nausea;
+        this.titles = titles;
+    }
+
+    static void nausea(Player player, int ticks) {
+        player.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, ticks, 0, false, false, true));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onConsume(PlayerItemConsumeEvent event) {
+        if (items.identify(event.getItem()).filter(item -> item.kind() == RellenoItem.Kind.SMOKE).isEmpty()) {
+            return;
+        }
+        start(event.getPlayer());
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        trips.remove(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onDeath(PlayerDeathEvent event) {
+        trips.remove(event.getPlayer().getUniqueId());
+    }
+
+    void start(Player player) {
+        if (settings.nauseaSeconds() > 0) {
+            nausea.accept(player, settings.nauseaSeconds() * 20);
+        }
+        if (settings.facesSeconds() > 0 && platforms.apply(player.getUniqueId()) != ClientPlatform.BEDROCK) {
+            trips.put(player.getUniqueId(), tick + settings.facesSeconds() * 20);
+        }
+    }
+
+    /** Cada tick: cambia las caras de quienes están en viaje y saca las de quienes terminaron. */
+    void tick(Function<UUID, Player> online) {
+        tick++;
+        Iterator<Map.Entry<UUID, Integer>> it = trips.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<UUID, Integer> trip = it.next();
+            Player player = online.apply(trip.getKey());
+            if (player == null || !player.isValid()) {
+                it.remove();
+                continue;
+            }
+            // nunca se borra el título: podría ser el de otro módulo. Cada cara dura menos de medio segundo y se va sola
+            if (trip.getValue() - tick <= 0) {
+                it.remove();
+                continue;
+            }
+            if (tick % RellenoCaras.TICKS_PER_FRAME == 0) {
+                show(player);
+            }
+        }
+    }
+
+    boolean tripping(UUID player) {
+        return trips.containsKey(player);
+    }
+
+    private void show(Player player) {
+        // sin sombra: la del título dibujaría cada cara dos veces, corrida
+        Component image = Component.text(RellenoCaras.frame(tick, ThreadLocalRandom.current()))
+            .font(FONT).color(TextColor.color(RellenoCaras.tintAt(tick))).shadowColor(ShadowColor.none());
+        Title.Times times = Title.Times.times(Duration.ZERO,
+            Duration.ofMillis((RellenoCaras.TICKS_PER_FRAME + 2) * 50L), Duration.ofMillis(150));
+        titles.accept(player, Title.title(image, Component.empty(), times));
+    }
+}

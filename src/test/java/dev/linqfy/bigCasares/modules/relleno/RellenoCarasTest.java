@@ -1,0 +1,103 @@
+package dev.linqfy.bigCasares.modules.relleno;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.Random;
+import java.util.Set;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class RellenoCarasTest {
+
+    private static final Path ASSETS = Path.of("resourcepack/java/assets/relleno");
+
+    @Test
+    void everyFaceFrameAndPlaceHasItsOwnLetter() {
+        Set<Character> seen = new HashSet<>();
+        for (int face = 0; face < RellenoCaras.FACES; face++) {
+            for (int wobble = 0; wobble < RellenoCaras.WOBBLES; wobble++) {
+                for (int place = 0; place < RellenoCaras.PLACES; place++) {
+                    assertTrue(seen.add(RellenoCaras.glyph(face, wobble, place)));
+                }
+            }
+        }
+        assertEquals(RellenoCaras.FACES * RellenoCaras.WOBBLES * RellenoCaras.PLACES, seen.size());
+        assertThrows(IllegalArgumentException.class, () -> RellenoCaras.glyph(RellenoCaras.FACES, 0, 0));
+    }
+
+    @Test
+    void theFontDrawsEveryLetterTheTripUsesFromAnExistingImage() throws IOException {
+        String font = Files.readString(ASSETS.resolve("font/caras.json"));
+        for (int face = 0; face < RellenoCaras.FACES; face++) {
+            for (int wobble = 0; wobble < RellenoCaras.WOBBLES; wobble++) {
+                String file = "cara_" + face + "_" + wobble + ".png";
+                assertTrue(font.contains("relleno:font/" + file), file);
+                BufferedImage image = ImageIO.read(ASSETS.resolve("textures/font/" + file).toFile());
+                assertTrue(image.getWidth() <= 256 && image.getHeight() <= 256, file);
+                for (int place = 0; place < RellenoCaras.PLACES; place++) {
+                    assertTrue(font.contains(escape(RellenoCaras.glyph(face, wobble, place))), file + " " + place);
+                }
+            }
+        }
+        assertTrue(font.contains(escape(RellenoCaras.NO_GAP)));
+        for (char shift : RellenoCaras.SHIFTS) {
+            assertTrue(font.contains(escape(shift)));
+        }
+    }
+
+    @Test
+    void aFrameShowsOneOrTwoDifferentFacesAndOnlyFontLetters() {
+        Random random = new Random(7);
+        Set<Character> allowed = new HashSet<>(RellenoCaras.SHIFTS);
+        int first = RellenoCaras.FIRST_GLYPH;
+        int last = first + RellenoCaras.FACES * RellenoCaras.WOBBLES * RellenoCaras.PLACES;
+        for (int tick = 0; tick < 400; tick++) {
+            String frame = RellenoCaras.frame(tick, random);
+            Set<Integer> faces = new HashSet<>();
+            int count = 0;
+            for (char c : frame.toCharArray()) {
+                if (c >= first && c < last) {
+                    count++;
+                    faces.add((c - first) / (RellenoCaras.WOBBLES * RellenoCaras.PLACES));
+                } else {
+                    assertTrue(allowed.contains(c), "letra suelta " + Integer.toHexString(c));
+                }
+            }
+            assertTrue(count == 1 || count == 2, frame);
+            assertEquals(count, faces.size(), "las dos caras son distintas");
+        }
+    }
+
+    @Test
+    void theFacesWobbleAndChangeTint() {
+        assertFalse(RellenoCaras.wobbleAt(0) == RellenoCaras.wobbleAt(RellenoCaras.TICKS_PER_FRAME));
+        assertEquals(RellenoCaras.wobbleAt(0), RellenoCaras.wobbleAt(RellenoCaras.TICKS_PER_FRAME * RellenoCaras.WOBBLES));
+        Set<Integer> tints = new HashSet<>();
+        for (int tick = 0; tick < 200; tick++) {
+            tints.add(RellenoCaras.tintAt(tick));
+        }
+        assertEquals(RellenoCaras.TINTS.size(), tints.size());
+    }
+
+    @Test
+    void tripSettingsHaveDefaultsAndLimits() {
+        assertEquals(new RellenoViajeSettings(60, 20), RellenoViajeSettings.from(null));
+        RellenoViajeSettings clamped = new RellenoViajeSettings(-5, 100_000);
+        assertEquals(0, clamped.nauseaSeconds());
+        assertEquals(RellenoViajeSettings.MAX_SECONDS, clamped.facesSeconds());
+    }
+
+    private static String escape(char c) {
+        return "\\" + String.format("u%04x", (int) c);
+    }
+}
