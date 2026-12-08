@@ -97,7 +97,7 @@ final class AlexsCavesRuntime {
             new NoteBlockListener(blocks, items, block -> {
                 magnetismService.onBlockRemoved(block);
                 packetRemap.onBlockRemoved(block);
-            }));
+            }, NoteBlockService.noteblockUpdatesDisabled(NoteBlockService.loadPaperGlobal(plugin))));
         registrations.registerListener("alexs-caves-petrified-slab",
             new dev.linqfy.bigCasares.modules.alexscaves.core.block.PetrifiedSlabDrops(items));
         registrations.registerListener("alexs-caves-potted-plants",

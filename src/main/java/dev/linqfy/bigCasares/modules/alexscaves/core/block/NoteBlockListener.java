@@ -55,6 +55,8 @@ public final class NoteBlockListener implements Listener {
     private final NoteBlockService blocks;
     private final CustomItemRegistry items;
     private final Consumer<Block> removed;
+    /** Paper's {@code disable-noteblock-updates}: a moved note block keeps its instrument where it lands. */
+    private final boolean noteblockUpdatesDisabled;
 
     /**
      * {@code removed} is told about module blocks that vanish without a player break (explosions). Tripwire and
@@ -62,7 +64,9 @@ public final class NoteBlockListener implements Listener {
      * {@code disable-chorus-plant-updates} are on (see {@link ModBlockRegistry#shapedBasesActive}): that is what
      * stops neighbours from rewriting them, so nothing here scans or cancels events of the blocks around them.
      */
-    public NoteBlockListener(NoteBlockService blocks, CustomItemRegistry items, Consumer<Block> removed) {
+    public NoteBlockListener(NoteBlockService blocks, CustomItemRegistry items, Consumer<Block> removed,
+                             boolean noteblockUpdatesDisabled) {
+        this.noteblockUpdatesDisabled = noteblockUpdatesDisabled;
         this.blocks = blocks;
         this.items = items;
         this.removed = removed;
@@ -142,8 +146,10 @@ public final class NoteBlockListener implements Listener {
     }
 
     /**
-     * Pistons reshape moved note blocks without a physics event, which would rewrite their instrument; tripwire
-     * and chorus plant module states would break into string or chorus fruit, either moved or in the way.
+     * Module states are never moved nor pushed into: tripwire and chorus plant states would break into string or
+     * chorus fruit. Vanilla note blocks move only with Paper's {@code disable-noteblock-updates}: without it,
+     * vanilla picks their instrument again where they land, with no event, which can be a module state (and would
+     * drop that module block's item).
      */
     @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGH)
     public void onPistonExtend(BlockPistonExtendEvent event) {
@@ -169,12 +175,17 @@ public final class NoteBlockListener implements Listener {
             return true;
         }
         for (Block block : moved) {
-            if (block.getType() == Material.NOTE_BLOCK || blocks.isModuleState(block.getBlockData())
+            if (holdsNoteBlock(block.getType(), noteblockUpdatesDisabled) || blocks.isModuleState(block.getBlockData())
                 || blocks.isModuleState(block.getRelative(direction).getBlockData())) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Whether a moved block holds the piston just for being a note block (module states are checked apart). */
+    static boolean holdsNoteBlock(Material moved, boolean noteblockUpdatesDisabled) {
+        return moved == Material.NOTE_BLOCK && !noteblockUpdatesDisabled;
     }
 
     /** Water and lava flow into tripwire (it does not block motion) and would wash a module block away. */
