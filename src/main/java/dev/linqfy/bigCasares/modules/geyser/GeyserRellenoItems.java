@@ -29,7 +29,7 @@ final class GeyserRellenoItems {
             case DRINK -> new GeyserItemConsumption(CONSUME_SECONDS, GeyserItemConsumption.Animation.DRINK);
             // la misma animacion que en Java: se lleva a la boca como algo que se come
             case SMOKE -> new GeyserItemConsumption(SMOKE_SECONDS, GeyserItemConsumption.Animation.EAT);
-            case WEARABLE, JUNK -> null;
+            case WEARABLE, READ, JUNK -> null;
         };
     }
 }

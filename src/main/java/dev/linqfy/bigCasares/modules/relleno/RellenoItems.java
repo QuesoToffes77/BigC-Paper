@@ -78,7 +78,7 @@ final class RellenoItems {
                 .sound(Key.key("minecraft", "block.candle.extinguish"))
                 .hasConsumeParticles(false)
                 .build());
-            case JUNK -> {
+            case READ, JUNK -> {
             }
         }
         stack.editMeta(meta -> {
@@ -107,6 +107,7 @@ final class RellenoItems {
             case WEARABLE -> "Se pone en la cabeza.";
             case FOOD -> "Llena lo mismo que una manzana.";
             case SMOKE -> "Pega fuerte. Muy fuerte.";
+            case READ -> "Click derecho para leer una frase.";
             case DRINK, JUNK -> NOTHING_LORE;
         };
     }

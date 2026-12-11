@@ -114,14 +114,14 @@ class RellenoCarasTest {
     @Test
     void tripSettingsHaveDefaultsAndLimits() {
         RellenoViajeSettings defaults = RellenoViajeSettings.from(null);
-        assertEquals(new RellenoViajeSettings(60, 3, 2, 1, 20), defaults, "náuseas III, lentitud II, hambre I");
-        assertEquals(60 * 20, defaults.effectTicks());
-        RellenoViajeSettings clamped = new RellenoViajeSettings(-5, 99, -1, 4, 100_000);
-        assertEquals(0, clamped.effectSeconds());
+        assertEquals(new RellenoViajeSettings(20, 3, 2, 1, true), defaults, "20 s de náuseas III, lentitud II, hambre I");
+        assertEquals(20 * 20, defaults.ticks());
+        RellenoViajeSettings clamped = new RellenoViajeSettings(100_000, 99, -1, 4, false);
+        assertEquals(RellenoViajeSettings.MAX_SECONDS, clamped.seconds());
         assertEquals(RellenoViajeSettings.MAX_LEVEL, clamped.nauseaLevel());
         assertEquals(0, clamped.slownessLevel());
         assertEquals(4, clamped.hungerLevel());
-        assertEquals(RellenoViajeSettings.MAX_SECONDS, clamped.facesSeconds());
+        assertEquals(0, new RellenoViajeSettings(-5, 3, 2, 1, true).seconds());
     }
 
     private static String escape(char c) {

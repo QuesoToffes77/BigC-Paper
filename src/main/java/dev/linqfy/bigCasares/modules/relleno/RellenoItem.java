@@ -12,7 +12,7 @@ public enum RellenoItem {
     BOINA("boina", "Boina", Kind.WEARABLE),
     LABUBU("labubu", "Labubu", Kind.JUNK),
     MATCHA("matcha", "Matcha", Kind.DRINK),
-    LIBRO_FEMINISTA("libro_feminista", "Libro de Literatura Feminista", Kind.JUNK),
+    LIBRO_FEMINISTA("libro_feminista", "Libro de Literatura Feminista", Kind.READ),
     CIGARRILLO("cigarrillo", "Cigarrillo", Kind.JUNK),
     PORRO("porro", "Porro", Kind.SMOKE),
     ANTEOJOS("anteojos", "Anteojos", Kind.WEARABLE),
@@ -46,6 +46,8 @@ public enum RellenoItem {
         DRINK,
         /** Se fuma: náuseas y caras en la pantalla (ver {@link RellenoViaje}). */
         SMOKE,
+        /** Se lee: cada click derecho tira una frase (ver {@link RellenoLibro}). */
+        READ,
         /** No hace nada. */
         JUNK
     }

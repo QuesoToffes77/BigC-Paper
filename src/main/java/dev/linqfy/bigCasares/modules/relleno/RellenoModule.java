@@ -45,6 +45,7 @@ public final class RellenoModule implements PluginModule {
         RellenoViaje viaje = new RellenoViaje(items, viajeSettings, plugin::resolvePlayerPlatform,
             RellenoViaje::effects, Player::showTitle);
         registrations.registerListener("relleno-porro", viaje);
+        registrations.registerListener("relleno-libro", RellenoLibro.create(items, plugin.getConfig()));
         registrations.scheduleRepeating("relleno-porro-caras", () -> viaje.tick(plugin.getServer()::getPlayer), 1L, 1L);
 
         PluginCommand pluginCommand = plugin.getCommand("relleno");

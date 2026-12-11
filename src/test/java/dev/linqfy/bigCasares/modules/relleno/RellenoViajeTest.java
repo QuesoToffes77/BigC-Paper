@@ -43,10 +43,10 @@ class RellenoViajeTest {
     private final Map<UUID, ClientPlatform> platforms = new HashMap<>();
     private final Map<Player, FakePlayer> fakes = new HashMap<>();
 
-    private RellenoViaje viaje(int effectSeconds, int faces) {
-        return new RellenoViaje(null, new RellenoViajeSettings(effectSeconds, 3, 2, 1, faces),
+    private RellenoViaje viaje(int seconds, boolean faces) {
+        return new RellenoViaje(null, new RellenoViajeSettings(seconds, 3, 2, 1, faces),
             id -> platforms.getOrDefault(id, ClientPlatform.JAVA),
-            (player, settings) -> fakes.get(player).effects.add(settings.effectTicks()),
+            (player, settings) -> fakes.get(player).effects.add(settings.ticks()),
             (player, title) -> fakes.get(player).titles.add(title));
     }
 
@@ -64,13 +64,13 @@ class RellenoViajeTest {
     }
 
     @Test
-    void smokingGivesLongNauseaAndFacesForTheConfiguredTimeOnly() {
-        RellenoViaje viaje = viaje(60, 2);
+    void effectsAndFacesEndAtTheSameTime() {
+        RellenoViaje viaje = viaje(2, true);
         FakePlayer fake = join();
         viaje.start(fake.player);
 
         assertEquals(1, fake.effects.size());
-        assertEquals(60 * 20, fake.effects.getFirst());
+        assertEquals(40, fake.effects.getFirst(), "los efectos duran lo mismo que las caras");
         run(viaje, 40);
         assertEquals(40 / RellenoCaras.TICKS_PER_FRAME - 1, fake.titles.size(), "una imagen cada 4 ticks");
         assertFalse(viaje.tripping(fake.id));
@@ -81,7 +81,7 @@ class RellenoViajeTest {
 
     @Test
     void bedrockOnlyGetsTheNausea() {
-        RellenoViaje viaje = viaje(60, 20);
+        RellenoViaje viaje = viaje(20, true);
         FakePlayer fake = join();
         platforms.put(fake.id, ClientPlatform.BEDROCK);
         viaje.start(fake.player);
@@ -93,7 +93,7 @@ class RellenoViajeTest {
 
     @Test
     void leavingOrDyingEndsTheTrip() {
-        RellenoViaje viaje = viaje(60, 20);
+        RellenoViaje viaje = viaje(20, true);
         FakePlayer gone = join();
         FakePlayer dead = join();
         viaje.start(gone.player);
@@ -108,7 +108,7 @@ class RellenoViajeTest {
 
     @Test
     void smokingAgainRestartsTheFaces() {
-        RellenoViaje viaje = viaje(60, 1);
+        RellenoViaje viaje = viaje(1, true);
         FakePlayer fake = join();
         viaje.start(fake.player);
         run(viaje, 15);
@@ -120,12 +120,36 @@ class RellenoViajeTest {
     }
 
     @Test
-    void zeroSecondsTurnsEachPartOff() {
-        RellenoViaje viaje = viaje(0, 0);
+    void zeroSecondsTurnsTheTripOff() {
+        RellenoViaje viaje = viaje(0, true);
         FakePlayer fake = join();
         viaje.start(fake.player);
         run(viaje, 20);
         assertTrue(fake.effects.isEmpty());
         assertTrue(fake.titles.isEmpty());
+    }
+
+    @Test
+    void clearingTheEffectsEndsTheFaces() {
+        RellenoViaje viaje = viaje(20, true);
+        FakePlayer fake = join();
+        viaje.start(fake.player);
+        run(viaje, 8);
+        int shown = fake.titles.size();
+        viaje.effectsCleared(fake.id);
+        run(viaje, 40);
+        assertFalse(viaje.tripping(fake.id));
+        assertEquals(shown, fake.titles.size(), "sin efectos no aparecen más caras");
+    }
+
+    @Test
+    void facesCanBeTurnedOffAndTheEffectsStay() {
+        RellenoViaje viaje = viaje(2, false);
+        FakePlayer fake = join();
+        viaje.start(fake.player);
+        run(viaje, 20);
+        assertEquals(1, fake.effects.size());
+        assertTrue(fake.titles.isEmpty());
+        assertFalse(viaje.tripping(fake.id));
     }
 }

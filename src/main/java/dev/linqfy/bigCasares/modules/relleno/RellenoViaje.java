@@ -10,6 +10,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -55,9 +56,9 @@ final class RellenoViaje implements Listener {
 
     /** Náuseas, lentitud y hambre, cada una a su nivel (0 la saltea) y todas con la misma duración. */
     static void effects(Player player, RellenoViajeSettings settings) {
-        add(player, PotionEffectType.NAUSEA, settings.nauseaLevel(), settings.effectTicks());
-        add(player, PotionEffectType.SLOWNESS, settings.slownessLevel(), settings.effectTicks());
-        add(player, PotionEffectType.HUNGER, settings.hungerLevel(), settings.effectTicks());
+        add(player, PotionEffectType.NAUSEA, settings.nauseaLevel(), settings.ticks());
+        add(player, PotionEffectType.SLOWNESS, settings.slownessLevel(), settings.ticks());
+        add(player, PotionEffectType.HUNGER, settings.hungerLevel(), settings.ticks());
     }
 
     private static void add(Player player, PotionEffectType type, int level, int ticks) {
@@ -84,12 +85,32 @@ final class RellenoViaje implements Listener {
         trips.remove(event.getPlayer().getUniqueId());
     }
 
-    void start(Player player) {
-        if (settings.effectSeconds() > 0) {
-            effects.accept(player, settings);
+    /** Si la leche o un /effect clear le saca los efectos, las caras se cortan con ellos. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onEffectGone(EntityPotionEffectEvent event) {
+        if (event.getCause() == EntityPotionEffectEvent.Cause.EXPIRATION
+            || (event.getAction() != EntityPotionEffectEvent.Action.CLEARED
+                && event.getAction() != EntityPotionEffectEvent.Action.REMOVED)) {
+            return;
         }
-        if (settings.facesSeconds() > 0 && platforms.apply(player.getUniqueId()) != ClientPlatform.BEDROCK) {
-            trips.put(player.getUniqueId(), tick + settings.facesSeconds() * 20);
+        PotionEffectType type = event.getModifiedType();
+        if (type == PotionEffectType.NAUSEA || type == PotionEffectType.SLOWNESS || type == PotionEffectType.HUNGER) {
+            effectsCleared(event.getEntity().getUniqueId());
+        }
+    }
+
+    void effectsCleared(UUID player) {
+        trips.remove(player);
+    }
+
+    void start(Player player) {
+        if (settings.seconds() == 0) {
+            return;
+        }
+        effects.accept(player, settings);
+        // las caras terminan en el mismo tick que se cortan los efectos
+        if (settings.faces() && platforms.apply(player.getUniqueId()) != ClientPlatform.BEDROCK) {
+            trips.put(player.getUniqueId(), tick + settings.ticks());
         }
     }
 
