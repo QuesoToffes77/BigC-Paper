@@ -20,6 +20,8 @@ class GeyserRellenoItemsTest {
             assertEquals("minecraft:clock", definition.javaBaseIdentifier());
             assertEquals(item.itemModel(), definition.javaModelIdentifier());
             assertEquals(item.bedrockIcon(), definition.icon());
+            assertEquals(item.kind() == RellenoItem.Kind.WEARABLE
+                ? GeyserCustomItemDefinition.WearableSlot.HEAD : null, definition.wearableSlot());
             switch (item.kind()) {
                 case FOOD -> assertEquals(new GeyserItemConsumption(1.6f, GeyserItemConsumption.Animation.EAT),
                     definition.consumption());

@@ -21,7 +21,7 @@ final class RellenoListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onLootGenerate(LootGenerateEvent event) {
-        if (event.getLootTable() == null) {
+        if (event.isPlugin() || event.getInventoryHolder() == null || event.getLootTable() == null) {
             return;
         }
         NamespacedKey table = event.getLootTable().getKey();

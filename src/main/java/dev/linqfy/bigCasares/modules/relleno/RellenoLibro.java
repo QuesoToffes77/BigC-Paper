@@ -66,7 +66,7 @@ final class RellenoLibro implements Listener {
             return DEFAULT_PHRASES;
         }
         List<String> configured = config.getStringList("relleno.libro.frases").stream()
-            .map(String::strip).filter(phrase -> !phrase.isEmpty()).toList();
+            .map(String::strip).filter(phrase -> !phrase.isEmpty()).distinct().toList();
         return configured.isEmpty() ? DEFAULT_PHRASES : configured;
     }
 

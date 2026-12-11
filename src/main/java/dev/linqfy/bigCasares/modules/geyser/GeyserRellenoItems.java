@@ -19,7 +19,8 @@ final class GeyserRellenoItems {
         return Arrays.stream(RellenoItem.values())
             .map(item -> new GeyserCustomItemDefinition(
                 BASE_ITEM, item.itemModel(), item.itemModel(), item.bedrockIcon(), item.displayName(),
-                consumption(item.kind())))
+                consumption(item.kind()), item.kind() == RellenoItem.Kind.WEARABLE
+                    ? GeyserCustomItemDefinition.WearableSlot.HEAD : null))
             .toList();
     }
 
