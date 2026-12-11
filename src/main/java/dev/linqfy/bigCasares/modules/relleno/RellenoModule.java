@@ -43,7 +43,7 @@ public final class RellenoModule implements PluginModule {
 
         RellenoViajeSettings viajeSettings = RellenoViajeSettings.from(plugin.getConfig());
         RellenoViaje viaje = new RellenoViaje(items, viajeSettings, plugin::resolvePlayerPlatform,
-            RellenoViaje::nausea, Player::showTitle);
+            RellenoViaje::effects, Player::showTitle);
         registrations.registerListener("relleno-porro", viaje);
         registrations.scheduleRepeating("relleno-porro-caras", () -> viaje.tick(plugin.getServer()::getPlayer), 1L, 1L);
 

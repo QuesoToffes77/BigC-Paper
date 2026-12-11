@@ -43,9 +43,10 @@ class RellenoViajeTest {
     private final Map<UUID, ClientPlatform> platforms = new HashMap<>();
     private final Map<Player, FakePlayer> fakes = new HashMap<>();
 
-    private RellenoViaje viaje(int nausea, int faces) {
-        return new RellenoViaje(null, new RellenoViajeSettings(nausea, faces),
-            id -> platforms.getOrDefault(id, ClientPlatform.JAVA), (player, ticks) -> fakes.get(player).effects.add(ticks),
+    private RellenoViaje viaje(int effectSeconds, int faces) {
+        return new RellenoViaje(null, new RellenoViajeSettings(effectSeconds, 3, 2, 1, faces),
+            id -> platforms.getOrDefault(id, ClientPlatform.JAVA),
+            (player, settings) -> fakes.get(player).effects.add(settings.effectTicks()),
             (player, title) -> fakes.get(player).titles.add(title));
     }
 

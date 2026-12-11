@@ -70,9 +70,14 @@ final class RellenoCommand implements TabExecutor {
             return true;
         }
         for (RellenoItem item : chosen) {
-            ItemStack stack = items.create(item, amount);
-            target.getInventory().addItem(stack)
-                .values().forEach(left -> target.getWorld().dropItem(target.getLocation(), left));
+            // lo que se pone se apila de a uno: se entregan tantas pilas como haga falta
+            int left = amount;
+            while (left > 0) {
+                ItemStack stack = items.create(item, left);
+                left -= stack.getAmount();
+                target.getInventory().addItem(stack)
+                    .values().forEach(rest -> target.getWorld().dropItem(target.getLocation(), rest));
+            }
         }
         sender.sendMessage("§aRelleno entregado a " + target.getName() + ".");
         return true;

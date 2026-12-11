@@ -344,8 +344,12 @@ relleno:
     # Tope por cofre; nunca más de 2.
     max-per-chest: 2
   porro:
-    # Al fumarlo: segundos de náuseas.
-    nausea-seconds: 60
+    # Al fumarlo: segundos que duran los efectos (0 los apaga).
+    effect-seconds: 60
+    # Nivel de cada efecto (0 lo saca): náuseas III, lentitud II y hambre I.
+    nausea-level: 3
+    slowness-level: 2
+    hunger-level: 1
     # Segundos con caras temblando en la pantalla (solo Java; 0 las apaga).
     faces-seconds: 20
 

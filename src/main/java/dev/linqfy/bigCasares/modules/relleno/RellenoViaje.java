@@ -36,8 +36,8 @@ final class RellenoViaje implements Listener {
     private final RellenoItems items;
     private final RellenoViajeSettings settings;
     private final Function<UUID, ClientPlatform> platforms;
-    /** Pone las náuseas (jugador, ticks); afuera de los tests es {@link #nausea}. */
-    private final BiConsumer<Player, Integer> nausea;
+    /** Pone los efectos del porro; afuera de los tests es {@link #effects}. */
+    private final BiConsumer<Player, RellenoViajeSettings> effects;
     /** Muestra un título; afuera de los tests es {@code Player#showTitle}. */
     private final BiConsumer<Player, Title> titles;
     /** Jugador -> tick en que se termina su viaje de caras. */
@@ -45,16 +45,25 @@ final class RellenoViaje implements Listener {
     private int tick;
 
     RellenoViaje(RellenoItems items, RellenoViajeSettings settings, Function<UUID, ClientPlatform> platforms,
-                 BiConsumer<Player, Integer> nausea, BiConsumer<Player, Title> titles) {
+                 BiConsumer<Player, RellenoViajeSettings> effects, BiConsumer<Player, Title> titles) {
         this.items = items;
         this.settings = settings;
         this.platforms = platforms;
-        this.nausea = nausea;
+        this.effects = effects;
         this.titles = titles;
     }
 
-    static void nausea(Player player, int ticks) {
-        player.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, ticks, 0, false, false, true));
+    /** Náuseas, lentitud y hambre, cada una a su nivel (0 la saltea) y todas con la misma duración. */
+    static void effects(Player player, RellenoViajeSettings settings) {
+        add(player, PotionEffectType.NAUSEA, settings.nauseaLevel(), settings.effectTicks());
+        add(player, PotionEffectType.SLOWNESS, settings.slownessLevel(), settings.effectTicks());
+        add(player, PotionEffectType.HUNGER, settings.hungerLevel(), settings.effectTicks());
+    }
+
+    private static void add(Player player, PotionEffectType type, int level, int ticks) {
+        if (level > 0) {
+            player.addPotionEffect(new PotionEffect(type, ticks, level - 1, false, false, true));
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -76,8 +85,8 @@ final class RellenoViaje implements Listener {
     }
 
     void start(Player player) {
-        if (settings.nauseaSeconds() > 0) {
-            nausea.accept(player, settings.nauseaSeconds() * 20);
+        if (settings.effectSeconds() > 0) {
+            effects.accept(player, settings);
         }
         if (settings.facesSeconds() > 0 && platforms.apply(player.getUniqueId()) != ClientPlatform.BEDROCK) {
             trips.put(player.getUniqueId(), tick + settings.facesSeconds() * 20);
