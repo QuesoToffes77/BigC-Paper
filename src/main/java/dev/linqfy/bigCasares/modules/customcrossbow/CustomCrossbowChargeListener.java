@@ -78,26 +78,18 @@ public final class CustomCrossbowChargeListener implements Listener {
         }
     }
 
-    /** La guitarra de Mandinga es una ballesta por dentro, pero dispara notas: no se carga con municion. */
-    static boolean isMandingaGuitar(ItemStack item) {
-        if (!item.hasItemMeta()) {
-            return false;
-        }
-        String id = item.getItemMeta().getPersistentDataContainer()
-            .get(MANDINGA_ITEM_ID, PersistentDataType.STRING);
-        return "mandinga_guitar".equals(id);
-    }
-
     public boolean tryStartLoading(org.bukkit.entity.Player player) {
         ItemStack crossbow = player.getInventory().getItemInMainHand();
-        if (crossbow == null || crossbow.getType() != Material.CROSSBOW || isAlreadyCharged(crossbow)
-            || isMandingaGuitar(crossbow)) {
+        if (crossbow == null || crossbow.getType() != Material.CROSSBOW || isAlreadyCharged(crossbow)) {
             return false;
         }
 
         ItemStack offhand = player.getInventory().getItemInOffHand();
         var chargeType = CustomCrossbowRules.resolveCharge(offhand.getType());
         if (chargeType.isEmpty() || BossSoulItem.isSoul(offhand)) {
+            return false;
+        }
+        if (isMandingaGuitar(crossbow)) {
             return false;
         }
         if (chargeType.get() == CustomCrossbowChargeType.ECHO_SHARD && countEchoChargedCrossbows(player) >= settings.maxEchoChargedCrossbows()) {
@@ -160,6 +152,16 @@ public final class CustomCrossbowChargeListener implements Listener {
         consumeOffhandItem(player, offhand, loadResult.remainingOffhandAmount());
         player.updateInventory();
         player.playSound(player.getLocation(), Sound.ITEM_CROSSBOW_LOADING_END, 1.0f, 1.0f);
+    }
+
+    /** La guitarra de Mandinga usa una ballesta para disparar notas sin municion. */
+    private static boolean isMandingaGuitar(ItemStack item) {
+        if (!item.hasItemMeta()) {
+            return false;
+        }
+        String id = item.getItemMeta().getPersistentDataContainer()
+            .get(MANDINGA_ITEM_ID, PersistentDataType.STRING);
+        return "mandinga_guitar".equals(id);
     }
 
     private boolean sameStackIgnoringAmount(ItemStack current, ItemStack expected) {
