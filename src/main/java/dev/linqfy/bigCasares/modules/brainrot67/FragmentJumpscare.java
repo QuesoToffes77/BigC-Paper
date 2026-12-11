@@ -28,8 +28,7 @@ import java.util.function.Predicate;
  * item es solo para la pantalla: se le manda al propio jugador con {@code sendEquipmentChange}, nunca entra en su
  * inventario del servidor, asi que su casco no se toca ni se puede perder.
  * <p>
- * La imagen (textures/misc/solicitud_trabajo*.png) viene del meme clasico de la solicitud de trabajo; la planilla que
- * se ve en el meme lleva el logo de eForms.
+ * Las texturas de la solicitud son originales del servidor.
  */
 final class FragmentJumpscare {
 

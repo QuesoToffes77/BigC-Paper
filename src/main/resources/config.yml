@@ -2073,7 +2073,8 @@ mission-system:
       reward: 600.0
       weight: 1
       enabled: true
-      params: {}
+      params:
+        module: brainrot67
     daily-laburini-scare:
       scope: daily
       title: "Susto de laburo"
@@ -2083,7 +2084,8 @@ mission-system:
       reward: 500.0
       weight: 1
       enabled: true
-      params: {}
+      params:
+        module: brainrot67
     daily-kiss-jeremy:
       scope: daily
       title: "Besar a Jeremy"
@@ -2158,6 +2160,79 @@ mission-system:
       enabled: true
       params:
         entity: HORSE
+    # Cai chet: solo entran en la rotacion con el modulo caichet prendido (params.module).
+    daily-caichet-jarras:
+      scope: daily
+      title: "Memoria de pez"
+      description: "Tomate 5 Jarras de Memorias del hotel."
+      type: MODULE_EVENT
+      goal: 5
+      reward: 400.0
+      weight: 1
+      enabled: true
+      params:
+        module: caichet
+        event: "caichet:jarra"
+    daily-caichet-llaves:
+      scope: daily
+      title: "Llavero del hotel"
+      description: "Consegui 3 Llaves matando figuras del hotel."
+      type: MODULE_EVENT
+      goal: 3
+      reward: 450.0
+      weight: 1
+      enabled: true
+      params:
+        module: caichet
+        event: "caichet:llave"
+    daily-caichet-cuadro:
+      scope: daily
+      title: "Coleccionista de suenos"
+      description: "Consegui un cuadro: abri un cofre sin abrir de las casas del Sueno."
+      type: MODULE_EVENT
+      goal: 1
+      reward: 350.0
+      weight: 1
+      enabled: true
+      params:
+        module: caichet
+        event: "caichet:cuadro"
+    daily-caichet-puertas:
+      scope: daily
+      title: "Portero nocturno"
+      description: "Abri 2 puertas del hotel con una Llave."
+      type: MODULE_EVENT
+      goal: 2
+      reward: 500.0
+      weight: 1
+      enabled: true
+      params:
+        module: caichet
+        event: "caichet:puerta"
+    weekly-caichet-ojo:
+      scope: weekly
+      title: "Cegar al Ojo"
+      description: "Mata al Ojo del Sueno."
+      type: MODULE_EVENT
+      goal: 1
+      reward: 3000.0
+      weight: 1
+      enabled: true
+      params:
+        module: caichet
+        event: "caichet:ojo"
+    weekly-caichet-despertar:
+      scope: weekly
+      title: "Insomnio cronico"
+      description: "Tomate 3 Despertares."
+      type: MODULE_EVENT
+      goal: 3
+      reward: 1500.0
+      weight: 1
+      enabled: true
+      params:
+        module: caichet
+        event: "caichet:despertar"
 
 bounty-system:
   economy:
@@ -2536,7 +2611,7 @@ piranhas:
 
 # Entidades raras con nombre (Laburini Creeperini, Chancho Rayado, Pollo Opa, Pollo abueno, Peruano, Boliviano, Buka, Tío
 # Jeffrey y Los Devs). Al morir sueltan un fragmento; 9 fragmentos en la mesa de crafteo arman la Pechera del
-# Coleccionista, que protege como una de netherite.
+# Coleccionista, con protección entre el hierro y el diamante.
 # Admin: /brainrot67 spawn <entidad> y /brainrot67 give <fragmento|pechera>.
 brainrot67:
   # Cada jugador tira el dado cada tantos ticks (1200 = 1 minuto); aparece una con esta probabilidad.

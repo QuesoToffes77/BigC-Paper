@@ -26,5 +26,7 @@ public enum MissionType {
     BREAK_CURSED_HELMET,
     HORSE_JUMP_COUNT,
     KILL_FRAGMENT_ENTITY,
-    LABURINI_JUMPSCARE
+    LABURINI_JUMPSCARE,
+    /** Something another module reports by name (params.event), e.g. "caichet:jarra". */
+    MODULE_EVENT
 }
