@@ -2148,6 +2148,7 @@ mission-system:
       weight: 1
       enabled: true
       params:
+        module: mythic-dungeons
         culture: greek
         mobs: minotaur
     daily-myth-norse:
@@ -2160,6 +2161,7 @@ mission-system:
       weight: 1
       enabled: true
       params:
+        module: mythic-dungeons
         culture: norse
         mobs: draugr
     daily-myth-medieval:
@@ -2172,6 +2174,7 @@ mission-system:
       weight: 1
       enabled: true
       params:
+        module: mythic-dungeons
         culture: medieval
         mobs: "goblin,kobold"
     daily-myth-egyptian:
@@ -2184,6 +2187,7 @@ mission-system:
       weight: 1
       enabled: true
       params:
+        module: mythic-dungeons
         culture: egyptian
         mobs: mummy
     daily-myth-mesopotamian:
@@ -2196,6 +2200,7 @@ mission-system:
       weight: 1
       enabled: true
       params:
+        module: mythic-dungeons
         culture: mesopotamian
         mobs: galla
     daily-myth-japanese:
@@ -2208,6 +2213,7 @@ mission-system:
       weight: 1
       enabled: true
       params:
+        module: mythic-dungeons
         culture: japanese
         mobs: oni
     daily-myth-mesoamerican:
@@ -2220,6 +2226,7 @@ mission-system:
       weight: 1
       enabled: true
       params:
+        module: mythic-dungeons
         culture: mesoamerican
         mobs: camazotz_bat
     daily-myth-arabian:
@@ -2232,6 +2239,7 @@ mission-system:
       weight: 1
       enabled: true
       params:
+        module: mythic-dungeons
         culture: arabian
         mobs: djinn
     daily-myth-andean:
@@ -2244,6 +2252,7 @@ mission-system:
       weight: 1
       enabled: true
       params:
+        module: mythic-dungeons
         culture: andean
     weekly-myth-boss:
       scope: weekly
@@ -2254,7 +2263,8 @@ mission-system:
       reward: 4000.0
       weight: 1
       enabled: true
-      params: {}
+      params:
+        module: mythic-dungeons
     weekly-myth-hunter-100:
       scope: weekly
       title: "Exterminador mítico"
@@ -2264,7 +2274,8 @@ mission-system:
       reward: 3000.0
       weight: 1
       enabled: true
-      params: {}
+      params:
+        module: mythic-dungeons
     weekly-myth-pilgrim:
       scope: weekly
       title: "Peregrino de los mitos"
@@ -2274,7 +2285,81 @@ mission-system:
       reward: 3500.0
       weight: 1
       enabled: true
-      params: {}
+      params:
+        module: mythic-dungeons
+    # Cai chet: solo entran en la rotacion con el modulo caichet prendido (params.module).
+    daily-caichet-jarras:
+      scope: daily
+      title: "Memoria de pez"
+      description: "Tomate 5 Jarras de Memorias del hotel."
+      type: MODULE_EVENT
+      goal: 5
+      reward: 400.0
+      weight: 1
+      enabled: true
+      params:
+        module: caichet
+        event: "caichet:jarra"
+    daily-caichet-llaves:
+      scope: daily
+      title: "Llavero del hotel"
+      description: "Consegui 3 Llaves matando figuras del hotel."
+      type: MODULE_EVENT
+      goal: 3
+      reward: 450.0
+      weight: 1
+      enabled: true
+      params:
+        module: caichet
+        event: "caichet:llave"
+    daily-caichet-cuadro:
+      scope: daily
+      title: "Coleccionista de suenos"
+      description: "Consegui un cuadro: abri un cofre sin abrir de las casas del Sueno."
+      type: MODULE_EVENT
+      goal: 1
+      reward: 350.0
+      weight: 1
+      enabled: true
+      params:
+        module: caichet
+        event: "caichet:cuadro"
+    daily-caichet-puertas:
+      scope: daily
+      title: "Portero nocturno"
+      description: "Abri 2 puertas del hotel con una Llave."
+      type: MODULE_EVENT
+      goal: 2
+      reward: 500.0
+      weight: 1
+      enabled: true
+      params:
+        module: caichet
+        event: "caichet:puerta"
+    weekly-caichet-ojo:
+      scope: weekly
+      title: "Cegar al Ojo"
+      description: "Mata al Ojo del Sueno."
+      type: MODULE_EVENT
+      goal: 1
+      reward: 3000.0
+      weight: 1
+      enabled: true
+      params:
+        module: caichet
+        event: "caichet:ojo"
+    weekly-caichet-despertar:
+      scope: weekly
+      title: "Insomnio cronico"
+      description: "Tomate 3 Despertares."
+      type: MODULE_EVENT
+      goal: 3
+      reward: 1500.0
+      weight: 1
+      enabled: true
+      params:
+        module: caichet
+        event: "caichet:despertar"
 
 bounty-system:
   economy:

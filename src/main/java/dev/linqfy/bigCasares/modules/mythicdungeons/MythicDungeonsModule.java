@@ -16,6 +16,7 @@ import dev.linqfy.bigCasares.modules.mythicdungeons.boss.enlil.EnlilEncounter;
 import dev.linqfy.bigCasares.modules.mythicdungeons.boss.pachamama.PachamamaEncounter;
 import dev.linqfy.bigCasares.modules.mythicdungeons.worldgen.MythicWorldgen;
 import dev.linqfy.bigCasares.modules.mythicdungeons.worldgen.thirdparty.ThirdPartySources;
+import dev.linqfy.bigCasares.modules.netheritequest.BossSoulItem;
 import dev.linqfy.bigCasares.modules.netheritequest.NetheriteQuestModule;
 import dev.linqfy.bigCasares.modules.pveboss.BossDamageStanding;
 import dev.linqfy.bigCasares.modules.pveboss.PveBossModule;
@@ -239,6 +240,8 @@ public final class MythicDungeonsModule implements PluginModule {
                         reward(culture, standings, settings);
                     });
                 registeredBosses.add(entry.bossId());
+                BossSoulItem.registerModel(entry.bossId(),
+                    new NamespacedKey("bigcasares", "boss_soul_" + entry.bossId().substring("myth-".length())));
             } catch (RuntimeException failure) {
                 plugin.getLogger().log(Level.WARNING, "[Mazmorras] No se pudo registrar el jefe " + entry.bossId(),
                     failure);
@@ -268,6 +271,8 @@ public final class MythicDungeonsModule implements PluginModule {
                     if (plugin != null) {
                         plugin.getLogger().warning("[Mazmorras] No se pudo quitar el jefe " + bossId + ": " + failure);
                     }
+                } finally {
+                    BossSoulItem.unregisterModel(bossId);
                 }
             }
         }

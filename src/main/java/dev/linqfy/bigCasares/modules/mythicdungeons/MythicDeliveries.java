@@ -212,16 +212,16 @@ final class MythicDeliveries implements Listener, MythicSummoners.SummonEscrow {
         }
         try {
             checkpoint.save(player, DELIVERED, String.join(",", kept));
-            pending.take(delivery.id());
+            if (pending.take(delivery.id())) {
+                warned.remove(delivery.id());
+                announce(player, delivery, late);
+            }
         } catch (IOException failure) {
             // queda en el diario; con el recibo puesto el reintento solo vuelve a guardar, sin dar nada de nuevo
             if (warned.add(delivery.id())) {
                 logger.log(Level.WARNING, "[Mazmorras] No se pudo confirmar " + describe(delivery) + " de "
                     + player.getName(), failure);
             }
-        }
-        if (applying) {
-            announce(player, delivery, late);
         }
     }
 

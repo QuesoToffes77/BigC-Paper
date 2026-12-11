@@ -5,9 +5,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Optional;
+import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BossSoulTexturesTest {
@@ -15,17 +14,8 @@ class BossSoulTexturesTest {
     private static final Path ASSETS = Path.of("resourcepack", "java", "assets", "bigcasares");
 
     @Test
-    void mythicBossSoulsUseTheirOwnModelAndOthersKeepTheEchoShard() {
-        assertEquals(Optional.of("boss_soul_zeus"), BossSoulItem.modelFor("myth-zeus"));
-        assertEquals(Optional.of("boss_soul_pachamama"), BossSoulItem.modelFor("myth-pachamama"));
-        assertEquals(Optional.empty(), BossSoulItem.modelFor("myth-atlantis"));
-        assertEquals(Optional.empty(), BossSoulItem.modelFor("don-pollo"));
-        assertEquals(Optional.empty(), BossSoulItem.modelFor(null));
-    }
-
-    @Test
     void everyTexturedSoulHasItsItemModelAndTexture() throws IOException {
-        for (String shortId : BossSoulItem.TEXTURED_MYTHIC_BOSSES) {
+        for (String shortId : List.of("zeus", "odin", "diablo", "horus", "enlil", "enma", "came", "iblis", "pachamama")) {
             String model = "boss_soul_" + shortId;
             Path item = ASSETS.resolve("items").resolve(model + ".json");
             Path raw = ASSETS.resolve("models").resolve("item").resolve(model + ".json");
