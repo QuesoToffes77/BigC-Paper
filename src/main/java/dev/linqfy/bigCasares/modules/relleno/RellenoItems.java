@@ -74,7 +74,7 @@ final class RellenoItems {
                 .build());
             case SMOKE -> stack.setData(DataComponentTypes.CONSUMABLE, Consumable.consumable()
                 .consumeSeconds(SMOKE_SECONDS)
-                .animation(ItemUseAnimation.TOOT_HORN)
+                .animation(ItemUseAnimation.EAT)
                 .sound(Key.key("minecraft", "block.candle.extinguish"))
                 .hasConsumeParticles(false)
                 .build());

@@ -1,5 +1,8 @@
 package dev.linqfy.bigCasares.modules.relleno;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -53,6 +56,25 @@ class RellenoCarasTest {
         for (char shift : RellenoCaras.SHIFTS) {
             assertTrue(font.contains(escape(shift)));
         }
+    }
+
+    /** El cliente descarta la fuente entera (y dibuja cuadrados) si una imagen tiene el ascent más alto que su altura. */
+    @Test
+    void everyImageOfTheFontIsValidForTheClient() throws IOException {
+        JsonObject font = JsonParser.parseString(Files.readString(ASSETS.resolve("font/caras.json"))).getAsJsonObject();
+        int bitmaps = 0;
+        for (JsonElement element : font.getAsJsonArray("providers")) {
+            JsonObject provider = element.getAsJsonObject();
+            if (!"bitmap".equals(provider.get("type").getAsString())) {
+                continue;
+            }
+            bitmaps++;
+            int ascent = provider.get("ascent").getAsInt();
+            int height = provider.get("height").getAsInt();
+            assertTrue(ascent <= height, provider.get("file").getAsString() + ": ascent " + ascent + " > " + height);
+            assertEquals(1, provider.getAsJsonArray("chars").size());
+        }
+        assertEquals(RellenoCaras.FACES * RellenoCaras.WOBBLES * RellenoCaras.PLACES, bitmaps);
     }
 
     @Test
