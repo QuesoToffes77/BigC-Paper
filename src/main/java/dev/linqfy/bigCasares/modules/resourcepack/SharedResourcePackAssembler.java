@@ -1,5 +1,10 @@
 package dev.linqfy.bigCasares.modules.resourcepack;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -8,6 +13,8 @@ import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
 
 final class SharedResourcePackAssembler {
+
+    private static final Gson ATLAS_JSON = new GsonBuilder().setPrettyPrinting().create();
 
     void assemble(Path sourceRoot, Path javaRoot, Path bedrockRoot, ResourcePackRegistry registry) throws IOException {
         Path shared = sourceRoot.resolve("shared");
@@ -46,24 +53,30 @@ final class SharedResourcePackAssembler {
     }
 
     private void generateBedrockItemTextures(Path bedrockRoot, ResourcePackRegistry registry) throws IOException {
-        StringBuilder entries = new StringBuilder();
+        Path output = bedrockRoot.resolve("textures/item_texture.json");
+        JsonObject atlas = new JsonObject();
+        if (Files.isRegularFile(output)) {
+            try (var reader = Files.newBufferedReader(output, StandardCharsets.UTF_8)) {
+                atlas = JsonParser.parseReader(reader).getAsJsonObject();
+            }
+        }
+        if (!atlas.has("resource_pack_name")) atlas.addProperty("resource_pack_name", "bigcasares");
+        if (!atlas.has("texture_name")) atlas.addProperty("texture_name", "atlas.items");
+        JsonObject textures = atlas.getAsJsonObject("texture_data");
+        if (textures == null) {
+            textures = new JsonObject();
+            atlas.add("texture_data", textures);
+        }
         for (ResourcePackAsset asset : registry.assets()) {
             if (!"item-model".equals(asset.type()) || asset.texture() == null) continue;
-            if (!entries.isEmpty()) entries.append(",\n");
-            entries.append("    \"bigcasares.").append(asset.id().replace('-', '_')).append("\": {\"textures\": \"textures/")
-                .append(asset.texturePath()).append("\"}");
+            String key = "bigcasares." + asset.id().replace('-', '_');
+            JsonObject entry = new JsonObject();
+            entry.addProperty("textures", "textures/" + asset.texturePath());
+            // The shared registry owns its generated keys. Keep the other Bedrock entries intact.
+            textures.add(key, entry);
         }
-        Path output = bedrockRoot.resolve("textures/item_texture.json");
         Files.createDirectories(output.getParent());
-        Files.writeString(output, """
-            {
-              "resource_pack_name": "bigcasares",
-              "texture_name": "atlas.items",
-              "texture_data": {
-            %s
-              }
-            }
-            """.formatted(entries), StandardCharsets.UTF_8);
+        Files.writeString(output, ATLAS_JSON.toJson(atlas) + "\n", StandardCharsets.UTF_8);
     }
 
     private void createEntityLayouts(Path javaRoot, Path bedrockRoot) throws IOException {

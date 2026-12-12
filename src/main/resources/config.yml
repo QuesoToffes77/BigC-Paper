@@ -25,6 +25,9 @@ modules:
     enabled: false
   celular:
     enabled: true
+  # Objetos de relleno (boina, mate, choripán...) que aparecen raros en los cofres de las estructuras.
+  relleno:
+    enabled: true
   schizophrenia:
     enabled: true
   casino:
@@ -331,6 +334,39 @@ schizophrenia:
     attack-players: true
   # Ids como footsteps, creeper-hiss, chase, the-visitor, fake-death... para apagar alguna.
   disabled-hallucinations: []
+
+relleno:
+  loot:
+    # Probabilidad de que un cofre de estructura (aldea, mazmorra, templo, fortaleza...) traiga relleno.
+    chest-chance: 0.06
+    # Si ya trajo uno, probabilidad de que traiga otro distinto.
+    second-chance: 0.2
+    # Tope por cofre; nunca más de 2.
+    max-per-chest: 2
+  porro:
+    # Segundos que dura el viaje al fumarlo: los efectos y las caras se cortan juntos (0 lo apaga).
+    seconds: 20
+    # Nivel de cada efecto (0 lo saca): náuseas III, lentitud II y hambre I.
+    nausea-level: 3
+    slowness-level: 2
+    hunger-level: 1
+    # Caras en la pantalla (solo Java).
+    faces: true
+  libro:
+    # Frases del Libro de Literatura Feminista; con click derecho tira una al azar. Vacía usa las de siempre.
+    frases:
+      - "No se nace mujer: se llega a serlo. — Simone de Beauvoir"
+      - "Lo personal es político. — Carol Hanisch"
+      - "Ni una menos."
+      - "El feminismo es la idea radical de que las mujeres son personas. — Marie Shear"
+      - "Una mujer sin un hombre es como un pez sin bicicleta. — Irina Dunn"
+      - "Las mujeres que se portan bien rara vez hacen historia. — Laurel Thatcher Ulrich"
+      - "No soy libre mientras otra mujer no lo sea. — Audre Lorde"
+      - "Una mujer necesita dinero y un cuarto propio para escribir. — Virginia Woolf"
+      - "Ya no acepto las cosas que no puedo cambiar: cambio las que no puedo aceptar. — Angela Davis"
+      - "Todos deberíamos ser feministas. — Chimamanda Ngozi Adichie"
+      - "Que sea ley."
+      - "Mi cuerpo, mi decisión."
 
 celular:
   # Receta: 8 lingotes de hierro alrededor y 1 vidrio en el medio.

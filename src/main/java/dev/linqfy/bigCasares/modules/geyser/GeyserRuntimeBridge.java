@@ -194,9 +194,13 @@ public final class GeyserRuntimeBridge implements GeyserApiFacade, EventRegistra
                 builder.component(JavaItemDataComponents.CONSUMABLE,
                     JavaConsumable.of(consumption.seconds(), animation(consumption.animation())));
             }
-            if (definition.wornOnLegs()) {
+            if (definition.wearableSlot() != null) {
+                var slot = switch (definition.wearableSlot()) {
+                    case HEAD -> JavaEquippable.EquipmentSlot.HEAD;
+                    case LEGS -> JavaEquippable.EquipmentSlot.LEGS;
+                };
                 builder.component(JavaItemDataComponents.EQUIPPABLE,
-                    JavaEquippable.of(JavaEquippable.EquipmentSlot.LEGS));
+                    JavaEquippable.of(slot));
             }
             event.register(Identifier.of(definition.javaBaseIdentifier()), builder.build());
         }
