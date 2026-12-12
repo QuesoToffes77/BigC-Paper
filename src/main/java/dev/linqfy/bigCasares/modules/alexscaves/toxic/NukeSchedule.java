@@ -22,8 +22,8 @@ public final class NukeSchedule {
     public static final int WHITE_MAX_HOLD_TICKS = 1200;
     /** The white goes away in this many ticks. */
     public static final int WHITE_FADE_TICKS = 20;
-    /** Chunks are requested over about this many ticks (loaded off the main thread, so they can all go out at once). */
-    public static final int PRELOAD_TICKS = 5;
+    private static final int MAX_PRELOADS_PER_TICK = 8;
+    private static final int MAX_PRELOADS_IN_FLIGHT = 16;
     /** Once every chunk is in, the screen stays white this much longer (2 seconds), so nothing is still loading. */
     public static final int AFTER_LOAD_TICKS = 40;
     /** Bombs numbered A1 to A9, B1 to B9... Z9, then A1 again. */
@@ -91,8 +91,8 @@ public final class NukeSchedule {
         return loadedAt >= 0 && whiteTicks >= WHITE_HOLD_TICKS && whiteTicks - loadedAt >= AFTER_LOAD_TICKS;
     }
 
-    /** Chunks to request each tick so that all {@code chunks} go out in about {@link #PRELOAD_TICKS}. */
-    public static int preloadPerTick(int chunks) {
-        return Math.max(1, (int) Math.ceil(chunks / (double) PRELOAD_TICKS));
+    /** Bounds both the main-thread ticket callbacks in a burst and the asynchronous load backlog. */
+    public static int preloadPerTick(int remaining, int inFlight) {
+        return Math.max(0, Math.min(remaining, Math.min(MAX_PRELOADS_PER_TICK, MAX_PRELOADS_IN_FLIGHT - inFlight)));
     }
 }

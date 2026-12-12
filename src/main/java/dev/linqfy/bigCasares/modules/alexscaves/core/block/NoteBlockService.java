@@ -17,15 +17,12 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.MultipleFacing;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.type.NoteBlock;
-import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.event.block.NotePlayEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayDeque;
-import java.io.File;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
@@ -86,23 +83,6 @@ public final class NoteBlockService {
         registry.legacy().forEach((old, current) ->
             legacy.put(Bukkit.createBlockData(old.blockDataString()), Bukkit.createBlockData(current.blockDataString())));
         this.migration = new LegacyBlockMigration<>(legacy);
-    }
-
-    /** Paper's global config ({@code config/paper-global.yml}); empty when the file does not exist. */
-    public static YamlConfiguration loadPaperGlobal(Plugin plugin) {
-        File file = new File(new File(plugin.getServer().getWorldContainer(), "config"), "paper-global.yml");
-        if (!file.isFile()) {
-            file = new File("config", "paper-global.yml");
-        }
-        return YamlConfiguration.loadConfiguration(file);
-    }
-
-    /**
-     * The tripwire and chorus plant bases are only used when Paper no longer rewrites their states from their
-     * neighbours: {@code disable-tripwire-updates} and {@code disable-chorus-plant-updates} both on.
-     */
-    public static boolean shapedBasesActive(ConfigurationSection paperGlobal) {
-        return updatesDisabled(paperGlobal, "tripwire") && updatesDisabled(paperGlobal, "chorus-plant");
     }
 
     public ModBlockRegistry registry() {
@@ -252,19 +232,6 @@ public final class NoteBlockService {
                 play.getNote().getId() / 24.0, 0, 0, 1);
         }
         block.getWorld().sendGameEvent(null, GameEvent.NOTE_BLOCK_PLAY, center.toVector());
-    }
-
-    /**
-     * Paper's {@code block-updates.disable-noteblock-updates} keeps pistons, neighbours and a
-     * disabled module from changing note block states. Missing file or key reads as not set.
-     */
-    public static boolean noteblockUpdatesDisabled(ConfigurationSection paperGlobal) {
-        return updatesDisabled(paperGlobal, "noteblock");
-    }
-
-    /** Paper's {@code block-updates.disable-<kind>-updates} ({@code noteblock}, {@code tripwire}, {@code chorus-plant}). */
-    public static boolean updatesDisabled(ConfigurationSection paperGlobal, String kind) {
-        return paperGlobal != null && paperGlobal.getBoolean("block-updates.disable-" + kind + "-updates", false);
     }
 
     /**

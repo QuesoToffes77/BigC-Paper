@@ -43,12 +43,17 @@ final class BukkitBloodMoonMobModifier {
         if (entity == null || entity instanceof Player) {
             return false;
         }
-        if (isAlexsCavesMob(entity.getPersistentDataContainer().get(customEntityKey, PersistentDataType.STRING))) {
+        String customEntity = entity.getPersistentDataContainer().get(customEntityKey, PersistentDataType.STRING);
+        // las entidades de brainrot67 tienen sus propios stats (Laburini es un creeper, o sea un Enemy)
+        if ("brainrot67".equals(customEntity) || isAlexsCavesMob(customEntity)) {
             return false;
         }
         String enumName = entity.getType().name().toUpperCase(Locale.ROOT);
         String key = entity.getType().getKey().asString().toUpperCase(Locale.ROOT);
         if (matches(settings.blacklist(), enumName, key)) {
+            return false;
+        }
+        if (isMythicDungeonEntity(customEntity)) {
             return false;
         }
         if (!settings.whitelist().isEmpty()) {
@@ -60,6 +65,11 @@ final class BukkitBloodMoonMobModifier {
     /** Alex's Caves mobs keep the stats of the original mod, so Blood Moon leaves them alone. */
     static boolean isAlexsCavesMob(String customEntityTag) {
         return customEntityTag != null && customEntityTag.startsWith("alexscaves:");
+    }
+
+    /** Las mazmorras miticas ajustan las estadisticas de sus propias entidades. */
+    static boolean isMythicDungeonEntity(String customEntity) {
+        return customEntity != null && (customEntity.equals("mythic-dungeons") || customEntity.startsWith("myth-"));
     }
 
     private static boolean matches(Set<String> configured, String enumName, String key) {

@@ -119,12 +119,6 @@ public final class NukeMath {
         return chunks;
     }
 
-    /** Cubes carved per tick: the whole crater in about {@code CARVE_TICKS} ticks, never fewer than 3 a tick. */
-    public static int cubesPerTick(int cubes) {
-        return Math.max(3, (int) Math.ceil(cubes / (double) CARVE_TICKS));
-    }
-
-    static final int CARVE_TICKS = 400;
     /** The blast hurts and irradiates for the mod's 6 seconds, however long the crater takes to carve. */
     public static final int BLAST_TICKS = 120;
     /** Fastest an entity is flung, in blocks per tick (a size-9 blast would otherwise throw it out of the world). */

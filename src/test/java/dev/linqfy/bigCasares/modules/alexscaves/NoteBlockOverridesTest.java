@@ -48,11 +48,21 @@ class NoteBlockOverridesTest {
 
     @Test
     void theInstalledMappingKeepsOnlyTheOtherBases() throws IOException {
-        JsonObject blocks = JsonParser.parseString(NoteBlockOverrides.withoutNoteBlocks(mapping()))
+        JsonObject blocks = JsonParser.parseString(NoteBlockOverrides.fileMappings(mapping(), true))
             .getAsJsonObject().getAsJsonObject("blocks");
         assertFalse(blocks.has("minecraft:note_block"));
         assertTrue(blocks.has("minecraft:tripwire"));
         assertTrue(blocks.has("minecraft:chorus_plant"));
+        assertTrue(blocks.has("minecraft:petrified_oak_slab"));
+    }
+
+    @Test
+    void fallbackLeavesVanillaTripwireAndChorusUnmapped() throws IOException {
+        JsonObject blocks = JsonParser.parseString(NoteBlockOverrides.fileMappings(mapping(), false))
+            .getAsJsonObject().getAsJsonObject("blocks");
+        assertFalse(blocks.has("minecraft:note_block"));
+        assertFalse(blocks.has("minecraft:tripwire"));
+        assertFalse(blocks.has("minecraft:chorus_plant"));
         assertTrue(blocks.has("minecraft:petrified_oak_slab"));
     }
 }

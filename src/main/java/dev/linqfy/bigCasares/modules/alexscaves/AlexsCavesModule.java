@@ -15,7 +15,7 @@ import dev.linqfy.bigCasares.modules.alexscaves.config.AlexsCavesConfigLoadResul
 import dev.linqfy.bigCasares.modules.alexscaves.config.AlexsCavesSettingsLoader;
 import dev.linqfy.bigCasares.modules.alexscaves.core.block.ModBlockPalette;
 import dev.linqfy.bigCasares.modules.alexscaves.core.block.ModBlockRegistry;
-import dev.linqfy.bigCasares.modules.alexscaves.core.block.NoteBlockService;
+import dev.linqfy.bigCasares.modules.alexscaves.core.block.PaperBlockUpdates;
 import dev.linqfy.bigCasares.modules.alexscaves.core.effect.ModEffectService;
 import dev.linqfy.bigCasares.modules.alexscaves.core.mob.ModMobService;
 import dev.linqfy.bigCasares.modules.alexscaves.core.worldgen.DatapackInstaller;
@@ -86,7 +86,7 @@ public final class AlexsCavesModule implements PluginModule {
         this.models = models;
         // ModuleManager never calls onEnable for a module switched off, so the Geyser mappings of an
         // earlier run are removed here; otherwise Bedrock would draw vanilla note blocks as module blocks.
-        if (plugin != null && !isExplicitlyEnabled(plugin.getConfig())) {
+        if (plugin != null && (!isExplicitlyEnabled(plugin.getConfig()) || !PaperBlockUpdates.current(plugin).noteBlocksFrozen())) {
             AlexsCavesGeyserMappings.uninstall(plugin);
         }
     }
@@ -115,13 +115,19 @@ public final class AlexsCavesModule implements PluginModule {
             AlexsCavesGeyserMappings.uninstall(plugin);
             return;
         }
+        PaperBlockUpdates updates = PaperBlockUpdates.current(plugin);
+        if (!updates.noteBlocksFrozen()) {
+            plugin.getLogger().warning("[AlexsCaves] Apagado: poné block-updates.disable-noteblock-updates: true en "
+                + "config/paper-global.yml y reiniciá Paper para proteger los estados de los bloques.");
+            AlexsCavesGeyserMappings.uninstall(plugin);
+            return;
+        }
         BukkitRuntimeRegistrations registrations = new BukkitRuntimeRegistrations(plugin, scope);
         DatapackInstaller installer = new DatapackInstaller(path -> plugin.getResource(path));
         installer.verifyPackaged();
 
         AlexsCavesConfigLoadResult config = loadConfig();
-        ModBlockRegistry blockRegistry = loadBlockRegistry(
-            NoteBlockService.shapedBasesActive(NoteBlockService.loadPaperGlobal(plugin)));
+        ModBlockRegistry blockRegistry = loadBlockRegistry(updates.shapedBasesActive());
         runtime = new AlexsCavesRuntime(plugin, config, content(new ModBlockPalette(blockRegistry).preload()), models,
             plugin.getCustomItemRegistry(), blockRegistry);
         AlexsCavesRuntime ownedRuntime = runtime;
@@ -136,7 +142,7 @@ public final class AlexsCavesModule implements PluginModule {
         AlexsCavesCommand command = new AlexsCavesCommand(this);
         registrations.bindCommand("alexs-caves-command", pluginCommand, command, command);
         ownedRuntime.start(registrations, installer);
-        AlexsCavesGeyserMappings.install(plugin);
+        AlexsCavesGeyserMappings.install(plugin, updates.shapedBasesActive());
         Runnable geyserBlocks = AlexsCavesGeyserMappings.registerBlocks(plugin);
         if (geyserBlocks != null) {
             scope.register("alexs-caves-geyser-blocks", geyserBlocks::run);

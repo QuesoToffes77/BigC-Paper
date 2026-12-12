@@ -29,7 +29,7 @@ final class AlexsCavesGeyserMappings {
     }
 
     /** Returns true when something changed (Geyser needs a restart to load it). */
-    static boolean install(Plugin plugin) {
+    static boolean install(Plugin plugin, boolean shapedBasesActive) {
         Path folder = mappingsFolder(plugin);
         if (folder == null) {
             return false;
@@ -43,7 +43,7 @@ final class AlexsCavesGeyserMappings {
                 byte[] bytes = input.readAllBytes();
                 if (BLOCKS.equals(file)) {
                     // The note block states go through Geyser's API instead (NoteBlockOverrides).
-                    bytes = NoteBlockOverrides.withoutNoteBlocks(new String(bytes, StandardCharsets.UTF_8))
+                    bytes = NoteBlockOverrides.fileMappings(new String(bytes, StandardCharsets.UTF_8), shapedBasesActive)
                         .getBytes(StandardCharsets.UTF_8);
                 }
                 changed |= write(folder.resolve(file), bytes);

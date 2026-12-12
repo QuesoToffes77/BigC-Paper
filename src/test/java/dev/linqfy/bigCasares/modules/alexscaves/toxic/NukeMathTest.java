@@ -82,9 +82,7 @@ class NukeMathTest {
     }
 
     @Test
-    void theBombCarvesInAboutTwentySecondsAndFlingIsBounded() {
-        assertEquals(3, NukeMath.cubesPerTick(27));
-        assertEquals(6, NukeMath.cubesPerTick(2400));
+    void radiusAndLivingEntityEffectsAreBounded() {
         assertEquals(135, NukeMath.radius(NukeMath.BOMB_SIZE));
         assertTrue(NukeMath.MAX_FLING <= 4.0);
         assertEquals(120, NukeMath.BLAST_TICKS);

@@ -38,6 +38,7 @@ import dev.linqfy.bigCasares.modules.specialitems.SpecialItemsModule;
 import dev.linqfy.bigCasares.modules.duels.DuelsModule;
 import dev.linqfy.bigCasares.modules.phasearrows.PhaseArrowsModule;
 import dev.linqfy.bigCasares.modules.piranhas.PiranhasModule;
+import dev.linqfy.bigCasares.modules.brainrot67.Brainrot67Module;
 import dev.linqfy.bigCasares.modules.trimabilities.TrimAbilitiesModule;
 import dev.linqfy.bigCasares.modules.warp.WarpModule;
 
@@ -53,7 +54,9 @@ import dev.linqfy.bigCasares.modules.toffy.ToffySettings;
 import dev.linqfy.bigCasares.modules.donpollos.DonPollosModule;
 import dev.linqfy.bigCasares.modules.caichet.CaiChetModule;
 import dev.linqfy.bigCasares.modules.mutango.MutangoModule;
+import dev.linqfy.bigCasares.modules.mythicdungeons.MythicDungeonsModule;
 import dev.linqfy.bigCasares.modules.celular.CelularModule;
+import dev.linqfy.bigCasares.modules.relleno.RellenoModule;
 import dev.linqfy.bigCasares.modules.mobscaling.MobScalingModule;
 import dev.linqfy.bigCasares.modules.grapplinghook.GrapplingHookModule;
 import dev.linqfy.bigCasares.modules.glider.GliderModule;
@@ -125,8 +128,10 @@ public final class BigCasares extends JavaPlugin {
     private ToffySettings lastToffySettings;
     private DonPollosModule donPollosModule;
     private MutangoModule mutangoModule;
+    private MythicDungeonsModule mythicDungeonsModule;
     private CaiChetModule caiChetModule;
     private CelularModule celularModule;
+    private RellenoModule rellenoModule;
     private CasinoModule casinoModule;
     private ForexModule forexModule;
     private AuctionHouseModule auctionHouseModule;
@@ -291,12 +296,20 @@ public final class BigCasares extends JavaPlugin {
         return mutangoModule;
     }
 
+    public MythicDungeonsModule getMythicDungeonsModule() {
+        return mythicDungeonsModule;
+    }
+
     public CaiChetModule getCaiChetModule() {
         return caiChetModule;
     }
 
     public CelularModule getCelularModule() {
         return celularModule;
+    }
+
+    public RellenoModule getRellenoModule() {
+        return rellenoModule;
     }
 
     public CasinoModule getCasinoModule() {
@@ -456,6 +469,7 @@ public final class BigCasares extends JavaPlugin {
         this.mutangoModule = new MutangoModule(this);
         this.caiChetModule = new CaiChetModule(this);
         this.celularModule = new CelularModule(this);
+        this.rellenoModule = new RellenoModule(this);
         this.casinoModule = new CasinoModule(this);
         this.auctionHouseModule = new AuctionHouseModule(this);
         this.grapplingHookModule = new GrapplingHookModule(this, javaModels);
@@ -477,6 +491,8 @@ public final class BigCasares extends JavaPlugin {
                 && resourcePackModule.service().map(service -> service.hasLoadedPack(playerId)).orElse(false),
             javaModels
         );
+        this.mythicDungeonsModule = new MythicDungeonsModule(
+            this, javaModels, pveBossModule, customItemRegistry, this::resolveClientPlatform);
         this.forexModule = new ForexModule(this, new TeamServiceForexTeams(() -> teamModule == null
             ? Optional.empty() : teamModule.service()));
         ForexModule forex = forexModule;
@@ -540,6 +556,7 @@ public final class BigCasares extends JavaPlugin {
         moduleManager.register(new TrimAbilitiesModule(this));
         moduleManager.register(new PhaseArrowsModule(this));
         moduleManager.register(new PiranhasModule(this));
+        moduleManager.register(new Brainrot67Module(this));
         moduleManager.register(new HumillacionModule(this, tombstoneModule));
         moduleManager.register(specialItemsModule);
         moduleManager.register(warpModule);
@@ -559,6 +576,7 @@ public final class BigCasares extends JavaPlugin {
         moduleManager.register(mutangoModule);
         moduleManager.register(caiChetModule);
         moduleManager.register(celularModule);
+        moduleManager.register(rellenoModule);
         moduleManager.register(new SchizophreniaModule(this));
         moduleManager.register(shopModule);
         moduleManager.register(casinoModule);
@@ -567,6 +585,7 @@ public final class BigCasares extends JavaPlugin {
         moduleManager.register(netheriteQuestModule);
         moduleManager.register(alexsCavesModule);
         moduleManager.register(pveBossModule);
+        moduleManager.register(mythicDungeonsModule);
         moduleManager.register(geyserIntegrationModule);
         moduleManager.register(moderationModule);
         moduleManager.register(serverControlModule);
@@ -755,6 +774,7 @@ public final class BigCasares extends JavaPlugin {
         teamModule = null;
         nexusModule = null;
         pveBossModule = null;
+        mythicDungeonsModule = null;
         netheriteQuestModule = null;
         geyserIntegrationModule = null;
         airdropModule = null;
@@ -768,6 +788,7 @@ public final class BigCasares extends JavaPlugin {
         donPollosModule = null;
         mutangoModule = null;
         celularModule = null;
+        rellenoModule = null;
         casinoModule = null;
         forexModule = null;
         auctionHouseModule = null;

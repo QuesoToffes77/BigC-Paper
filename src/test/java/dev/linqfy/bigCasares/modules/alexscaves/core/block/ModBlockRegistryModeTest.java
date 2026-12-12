@@ -1,6 +1,5 @@
 package dev.linqfy.bigCasares.modules.alexscaves.core.block;
 
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -69,17 +68,9 @@ class ModBlockRegistryModeTest {
 
     @Test
     void bothPaperOptionsAreNeededForTheShapedBases() {
-        assertTrue(NoteBlockService.shapedBasesActive(paper(true, true)));
-        assertFalse(NoteBlockService.shapedBasesActive(paper(true, false)));
-        assertFalse(NoteBlockService.shapedBasesActive(paper(false, true)));
-        assertFalse(NoteBlockService.shapedBasesActive(new YamlConfiguration()), "a missing key reads as off");
-        assertFalse(NoteBlockService.shapedBasesActive(null));
-    }
-
-    private static YamlConfiguration paper(boolean tripwire, boolean chorus) {
-        YamlConfiguration config = new YamlConfiguration();
-        config.set("block-updates.disable-tripwire-updates", tripwire);
-        config.set("block-updates.disable-chorus-plant-updates", chorus);
-        return config;
+        assertTrue(new PaperBlockUpdates(true, true, true).shapedBasesActive());
+        assertFalse(new PaperBlockUpdates(true, true, false).shapedBasesActive());
+        assertFalse(new PaperBlockUpdates(true, false, true).shapedBasesActive());
+        assertFalse(new PaperBlockUpdates(true, false, false).shapedBasesActive());
     }
 }

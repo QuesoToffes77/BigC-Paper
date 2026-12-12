@@ -5,8 +5,10 @@ import java.util.function.LongSupplier;
 
 /** What keeps a crater from stalling the server: a limit on the time it takes each tick. */
 final class NukeWork {
-    /** Time one explosion may spend carving in a tick (a tick lasts 50 ms and two explosions may carve at once). */
-    static final long CARVE_NANOS_PER_TICK = 12_000_000L;
+    /** Limit both elapsed carving time and the block updates Paper will process at the end of the tick. */
+    static final int SLICES_PER_TICK = 3;
+    /** Two simultaneous craters leave most of the server tick for the rest of the world. */
+    static final long CARVE_NANOS_PER_TICK = 6_000_000L;
 
     private NukeWork() {
     }

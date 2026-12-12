@@ -2,7 +2,6 @@ package dev.linqfy.bigCasares.modules.alexscaves.core.block;
 
 import dev.linqfy.bigCasares.modules.alexscaves.core.item.AlexsCavesCraftGuardTestAccess;
 import org.bukkit.ExplosionResult;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -60,15 +59,6 @@ class VanillaInstrumentTest {
     void axesStripOnlyUnstrippedBlocks() {
         assertEquals("stripped_pewen_log", NoteBlockListener.strippedId("pewen_log"));
         assertEquals("", NoteBlockListener.strippedId("stripped_pewen_log"));
-    }
-
-    @Test
-    void paperNoteblockUpdateSettingIsRead() {
-        YamlConfiguration paper = new YamlConfiguration();
-        assertFalse(NoteBlockService.noteblockUpdatesDisabled(paper));
-        assertFalse(NoteBlockService.noteblockUpdatesDisabled(null));
-        paper.set("block-updates.disable-noteblock-updates", true);
-        assertTrue(NoteBlockService.noteblockUpdatesDisabled(paper));
     }
 
     @Test

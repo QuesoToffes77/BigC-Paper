@@ -67,11 +67,15 @@ final class NoteBlockOverrides {
     }
 
     /** The mapping file to install: everything but the note block, which goes through the API instead. */
-    static String withoutNoteBlocks(String mapping) {
+    static String fileMappings(String mapping, boolean shapedBasesActive) {
         JsonObject root = JsonParser.parseString(mapping).getAsJsonObject();
         JsonObject blocks = root.getAsJsonObject("blocks");
         if (blocks != null) {
             blocks.remove(NOTE_BLOCK);
+            if (!shapedBasesActive) {
+                blocks.remove("minecraft:tripwire");
+                blocks.remove("minecraft:chorus_plant");
+            }
         }
         return GSON.toJson(root) + "\n";
     }

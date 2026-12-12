@@ -1,6 +1,7 @@
 package dev.linqfy.bigCasares.modules.alexscaves;
 
 import dev.linqfy.bigCasares.modules.alexscaves.core.block.remap.PacketRemapService;
+import dev.linqfy.bigCasares.modules.alexscaves.core.block.PaperBlockUpdates;
 import dev.linqfy.bigCasares.modules.resourcepack.JavaPackLayerProvider;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.Plugin;
@@ -39,12 +40,20 @@ public final class AlexsCavesPackLayer {
         if (!AlexsCavesModule.isExplicitlyEnabled(plugin.getConfig())) {
             return Optional.empty();
         }
+        PaperBlockUpdates updates = PaperBlockUpdates.current(plugin);
+        if (!updates.noteBlocksFrozen()) {
+            return Optional.empty();
+        }
         Path archive = directory.resolve(LAYER_ID + ".zip");
         Files.createDirectories(directory);
         Path temporary = directory.resolve(LAYER_ID + ".zip.tmp");
         try (OutputStream output = Files.newOutputStream(temporary);
              ZipOutputStream zip = new ZipOutputStream(output)) {
             List<String> files = new ArrayList<>(files(plugin, "files.txt"));
+            if (!updates.shapedBasesActive()) {
+                files.remove("assets/minecraft/blockstates/tripwire.json");
+                files.remove("assets/minecraft/blockstates/chorus_plant.json");
+            }
             if (packetRemapWanted(plugin)) {
                 files.addAll(files(plugin, "files-packet-remap.txt"));
             }

@@ -8,7 +8,9 @@ import io.papermc.paper.event.player.PlayerPickBlockEvent;
 import org.bukkit.GameMode;
 import org.bukkit.ExplosionResult;
 import org.bukkit.Material;
+import org.bukkit.Note;
 import org.bukkit.Sound;
+import org.bukkit.Statistic;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.Directional;
@@ -29,6 +31,7 @@ import org.bukkit.event.block.BlockPhysicsEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.block.BlockRedstoneEvent;
 import org.bukkit.event.block.BlockSpreadEvent;
 import org.bukkit.event.block.NotePlayEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
@@ -55,8 +58,6 @@ public final class NoteBlockListener implements Listener {
     private final NoteBlockService blocks;
     private final CustomItemRegistry items;
     private final Consumer<Block> removed;
-    /** Paper's {@code disable-noteblock-updates}: a moved note block keeps its instrument where it lands. */
-    private final boolean noteblockUpdatesDisabled;
 
     /**
      * {@code removed} is told about module blocks that vanish without a player break (explosions). Tripwire and
@@ -64,9 +65,7 @@ public final class NoteBlockListener implements Listener {
      * {@code disable-chorus-plant-updates} are on (see {@link ModBlockRegistry#shapedBasesActive}): that is what
      * stops neighbours from rewriting them, so nothing here scans or cancels events of the blocks around them.
      */
-    public NoteBlockListener(NoteBlockService blocks, CustomItemRegistry items, Consumer<Block> removed,
-                             boolean noteblockUpdatesDisabled) {
-        this.noteblockUpdatesDisabled = noteblockUpdatesDisabled;
+    public NoteBlockListener(NoteBlockService blocks, CustomItemRegistry items, Consumer<Block> removed) {
         this.blocks = blocks;
         this.items = items;
         this.removed = removed;
@@ -120,7 +119,7 @@ public final class NoteBlockListener implements Listener {
     }
 
     /** Note blocks never update their state from neighbours: that would change module blocks. */
-    @EventHandler(priority = EventPriority.HIGHEST)
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGHEST)
     public void onPhysics(BlockPhysicsEvent event) {
         Block block = event.getBlock();
         Material type = block.getType();
@@ -134,22 +133,26 @@ public final class NoteBlockListener implements Listener {
         event.setCancelled(true);
         if (blocks.placedAt(block).isEmpty() && block.getBlockData() instanceof NoteBlock note) {
             // Vanilla note block: keep redstone working by hand (rising edge plays the note).
-            boolean powered = block.isBlockIndirectlyPowered();
-            if (powered != note.isPowered()) {
-                note.setPowered(powered);
-                block.setBlockData(note, false);
-                if (powered) {
-                    blocks.playVanilla(block, note.getNote());
-                }
+            boolean signal = block.isBlockIndirectlyPowered();
+            if (signal == note.isPowered()) {
+                return;
+            }
+            BlockRedstoneEvent redstone = new BlockRedstoneEvent(block, note.isPowered() ? 15 : 0, signal ? 15 : 0);
+            redstone.callEvent();
+            if ((redstone.getNewCurrent() > 0) != signal) {
+                return;
+            }
+            note.setPowered(signal);
+            block.setBlockData(note, false);
+            if (signal) {
+                blocks.playVanilla(block, note.getNote());
             }
         }
     }
 
     /**
      * Module states are never moved nor pushed into: tripwire and chorus plant states would break into string or
-     * chorus fruit. Vanilla note blocks move only with Paper's {@code disable-noteblock-updates}: without it,
-     * vanilla picks their instrument again where they land, with no event, which can be a module state (and would
-     * drop that module block's item).
+     * chorus fruit. Paper keeps vanilla note blocks in their vanilla state during the move.
      */
     @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGH)
     public void onPistonExtend(BlockPistonExtendEvent event) {
@@ -175,17 +178,12 @@ public final class NoteBlockListener implements Listener {
             return true;
         }
         for (Block block : moved) {
-            if (holdsNoteBlock(block.getType(), noteblockUpdatesDisabled) || blocks.isModuleState(block.getBlockData())
+            if (blocks.isModuleState(block.getBlockData())
                 || blocks.isModuleState(block.getRelative(direction).getBlockData())) {
                 return true;
             }
         }
         return false;
-    }
-
-    /** Whether a moved block holds the piston just for being a note block (module states are checked apart). */
-    static boolean holdsNoteBlock(Material moved, boolean noteblockUpdatesDisabled) {
-        return moved == Material.NOTE_BLOCK && !noteblockUpdatesDisabled;
     }
 
     /** Water and lava flow into tripwire (it does not block motion) and would wash a module block away. */
@@ -275,10 +273,7 @@ public final class NoteBlockListener implements Listener {
     }
 
     /**
-     * Right-clicking a module block must never tune it: that changes its state, so it would
-     * become another module block. Denying the block use still lets players place against it.
-     * Vanilla note blocks under a mob head are played by hand, since their pinned harp state
-     * makes vanilla tune them silently instead.
+     * Denying the use of a module block still lets players place against it.
      */
     @EventHandler(ignoreCancelled = false, priority = EventPriority.LOW)
     public void onInteract(PlayerInteractEvent event) {
@@ -295,20 +290,30 @@ public final class NoteBlockListener implements Listener {
             }
             return;
         }
+        if (event.getAction() == Action.RIGHT_CLICK_BLOCK && blocks.placedAt(block).isPresent()) {
+            event.setUseInteractedBlock(Event.Result.DENY);
+        }
+    }
+
+    /** Restore vanilla tuning when Paper freezes note states, after the other note handlers have run. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onVanillaNoteInteract(PlayerInteractEvent event) {
+        Block block = event.getClickedBlock();
+        if (block == null || block.getType() != Material.NOTE_BLOCK || event.getHand() != EquipmentSlot.HAND
+            || event.useInteractedBlock() == Event.Result.DENY || blocks.placedAt(block).isPresent()
+            || !(block.getBlockData() instanceof NoteBlock note)) {
+            return;
+        }
         if (event.getAction() == Action.RIGHT_CLICK_BLOCK) {
-            if (blocks.placedAt(block).isPresent()) {
-                event.setUseInteractedBlock(Event.Result.DENY);
-                return;
-            }
             boolean bypass = event.getPlayer().isSneaking() && holdsSomething(event);
-            if (!bypass && event.getHand() == EquipmentSlot.HAND && event.useInteractedBlock() != Event.Result.DENY
-                && NoteBlockService.hasMobHeadAbove(block) && block.getBlockData() instanceof NoteBlock note) {
+            if (!bypass) {
                 event.setUseInteractedBlock(Event.Result.DENY);
+                note.setNote(new Note((note.getNote().getId() + 1) % 25));
+                block.setBlockData(note, false);
                 blocks.playVanilla(block, note.getNote());
+                event.getPlayer().incrementStatistic(Statistic.NOTEBLOCK_TUNED);
             }
-        } else if (event.getAction() == Action.LEFT_CLICK_BLOCK && event.useInteractedBlock() != Event.Result.DENY
-            && blocks.placedAt(block).isEmpty() && NoteBlockService.hasMobHeadAbove(block)
-            && block.getBlockData() instanceof NoteBlock note) {
+        } else if (event.getAction() == Action.LEFT_CLICK_BLOCK && NoteBlockService.hasMobHeadAbove(block)) {
             blocks.playVanilla(block, note.getNote());
         }
     }

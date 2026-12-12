@@ -57,6 +57,7 @@ public final class NuclearExplosion implements Runnable {
     private final boolean griefing;
     private final int radius;
     private final Deque<int[]> cubes = new ArrayDeque<>();
+    private int cubeSlice;
     /** Fires lit on the crater floor, oldest first, with the tick they go out. */
     private final Deque<Fire> fires = new ArrayDeque<>();
     /** Whether the blast comes after the white screen and the chunk loading (the Nuclear Bomb) or at once. */
@@ -84,7 +85,6 @@ public final class NuclearExplosion implements Runnable {
             fire.setType(Material.AIR, false);
         }
     }
-    private int cubesPerTick = 3;
     /** Runs once when the bomb is spent: its crater starts, or another blast destroys it (NukeLedger forgets it). */
     private Runnable onSpent = () -> {
     };
@@ -255,7 +255,7 @@ public final class NuclearExplosion implements Runnable {
         whiteTicks++;
         whiteout.update(NukeSchedule.whiteRise(whiteTicks));
         World world = center.getWorld();
-        int perTick = NukeSchedule.preloadPerTick(toLoad.size());
+        int perTick = NukeSchedule.preloadPerTick(toLoad.size() - loadIndex, pending.get());
         for (int i = 0; i < perTick && loadIndex < toLoad.size(); i++) {
             int[] chunk = toLoad.get(loadIndex++);
             pending.incrementAndGet();
@@ -315,7 +315,6 @@ public final class NuclearExplosion implements Runnable {
             all.sort(Comparator.comparingInt(cube -> Math.abs(cube[0] - center.getBlockX())
                 + Math.abs(cube[1] - center.getBlockY()) + Math.abs(cube[2] - center.getBlockZ())));
             cubes.addAll(all);
-            cubesPerTick = NukeMath.cubesPerTick(all.size());
         }
     }
 
@@ -348,8 +347,8 @@ public final class NuclearExplosion implements Runnable {
             finish();
             return;
         }
-        NukeWork.runWithin(cubesPerTick, NukeWork.CARVE_NANOS_PER_TICK, System::nanoTime, () -> !cubes.isEmpty(),
-            () -> carve(cubes.poll()));
+        NukeWork.runWithin(NukeWork.SLICES_PER_TICK, NukeWork.CARVE_NANOS_PER_TICK,
+            System::nanoTime, () -> !cubes.isEmpty(), this::carveNextSlice);
         if (ticks <= NukeMath.BLAST_TICKS) {
             blast();
         }
@@ -368,38 +367,45 @@ public final class NuclearExplosion implements Runnable {
         world.spawnParticle(Particle.LAVA, ground.clone().add(0, stem * 0.5, 0), 60, radius * 0.2, stem * 0.3, radius * 0.2, 0, null, true);
     }
 
-    private void carve(int[] corner) {
+    private void carveNextSlice() {
+        int[] corner = cubes.element();
+        carve(corner, corner[0] + cubeSlice);
+        if (++cubeSlice == 16) {
+            cubes.remove();
+            cubeSlice = 0;
+        }
+    }
+
+    private void carve(int[] corner, int x) {
         World world = center.getWorld();
         ThreadLocalRandom random = ThreadLocalRandom.current();
         int cx = center.getBlockX();
         int cy = center.getBlockY();
         int cz = center.getBlockZ();
         List<Block> affected = new ArrayList<>();
-        for (int x = corner[0]; x < corner[0] + 16; x++) {
-            for (int z = corner[2]; z < corner[2] + 16; z++) {
-                if (!world.isChunkLoaded(x >> 4, z >> 4)) {
+        for (int z = corner[2]; z < corner[2] + 16; z++) {
+            if (!world.isChunkLoaded(x >> 4, z >> 4)) {
+                continue;
+            }
+            for (int y = corner[1] + 15; y >= corner[1]; y--) {
+                if (y < world.getMinHeight() || y >= world.getMaxHeight()
+                    || !NukeMath.inCrater(x, y, z, cx, cy, cz, radius)) {
                     continue;
                 }
-                for (int y = corner[1] + 15; y >= corner[1]; y--) {
-                    if (y < world.getMinHeight() || y >= world.getMaxHeight()
-                        || !NukeMath.inCrater(x, y, z, cx, cy, cz, radius)) {
-                        continue;
-                    }
-                    Block block = world.getBlockAt(x, y, z);
-                    Material type = block.getType();
-                    if (!type.isAir() && destroyable(type)) {
-                        double distance = Math.sqrt((double) (x - cx) * (x - cx) + (double) (y - cy) * (y - cy)
-                            + (double) (z - cz) * (z - cz)) / radius;
-                        if (NukeMath.breaks(type.getBlastResistance(), distance, random.nextFloat())) {
-                            affected.add(block);
-                        }
+                Block block = world.getBlockAt(x, y, z);
+                Material type = block.getType();
+                if (!type.isAir() && destroyable(type)) {
+                    double distance = Math.sqrt((double) (x - cx) * (x - cx) + (double) (y - cy) * (y - cy)
+                        + (double) (z - cz) * (z - cz)) / radius;
+                    if (NukeMath.breaks(type.getBlastResistance(), distance, random.nextFloat())) {
+                        affected.add(block);
                     }
                 }
             }
         }
         // Mod: a tremorzilla egg in the crater hatches instead of being destroyed.
-        dev.linqfy.bigCasares.modules.alexscaves.primordial.Tremorzilla.hatchEggsInCrater(mobs, world,
-            new BoundingBox(corner[0], corner[1], corner[2], corner[0] + 16, corner[1] + 16, corner[2] + 16),
+        BoundingBox bounds = new BoundingBox(x, corner[1], corner[2], x + 1, corner[1] + 16, corner[2] + 16);
+        dev.linqfy.bigCasares.modules.alexscaves.primordial.Tremorzilla.hatchEggsInCrater(mobs, world, bounds,
             block -> NukeMath.inCrater(block.getX(), block.getY(), block.getZ(), cx, cy, cz, radius));
         if (affected.isEmpty()) {
             return;
@@ -409,7 +415,7 @@ public final class NuclearExplosion implements Runnable {
         if (!event.callEvent()) {
             return;
         }
-        removeHangingOn(world, corner, event.blockList());
+        removeHangingOn(world, bounds.expand(1), event.blockList());
         for (Block block : event.blockList()) {
             if (block.getType().isAir()) {
                 continue;
@@ -451,13 +457,11 @@ public final class NuclearExplosion implements Runnable {
      * Item frames, paintings and leash knots on the blocks this cube takes go with them, so they do not pop off as
      * items once their support is gone (the crater drops nothing).
      */
-    private static void removeHangingOn(World world, int[] corner, List<Block> taken) {
+    private static void removeHangingOn(World world, BoundingBox around, List<Block> taken) {
         if (taken.isEmpty()) {
             return;
         }
         java.util.Set<Block> gone = new java.util.HashSet<>(taken);
-        BoundingBox around = new BoundingBox(corner[0] - 1, corner[1] - 1, corner[2] - 1,
-            corner[0] + 17, corner[1] + 17, corner[2] + 17);
         for (var entity : world.getNearbyEntities(around, entity -> entity instanceof org.bukkit.entity.Hanging)) {
             org.bukkit.entity.Hanging hanging = (org.bukkit.entity.Hanging) entity;
             Block on = hanging.getLocation().getBlock();

@@ -71,10 +71,11 @@ class NukeScheduleTest {
     }
 
     @Test
-    void chunksAreRequestedInAQuarterOfASecondAndAtLeastOneATick() {
-        assertEquals(1, NukeSchedule.preloadPerTick(0));
-        assertEquals(1, NukeSchedule.preloadPerTick(5));
-        assertEquals(66, NukeSchedule.preloadPerTick(330));
+    void chunkPreloadingBoundsBurstsAndWaitsForPendingRequests() {
+        assertEquals(8, NukeSchedule.preloadPerTick(330, 0));
+        assertEquals(3, NukeSchedule.preloadPerTick(330, 13));
+        assertEquals(0, NukeSchedule.preloadPerTick(330, 16));
+        assertEquals(2, NukeSchedule.preloadPerTick(2, 0));
     }
 
     /** The white lasts its minimum and two more seconds after the last chunk is in, or until the cap. */

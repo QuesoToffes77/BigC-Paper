@@ -30,7 +30,6 @@ import dev.linqfy.bigCasares.modules.alexscaves.magnetic.MagneticItemAbilities;
 import dev.linqfy.bigCasares.modules.alexscaves.toxic.Hazmat;
 import dev.linqfy.bigCasares.items.CustomItemRegistry;
 import dev.linqfy.bigCasares.modules.model.JavaModelGateway;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.plugin.Plugin;
@@ -97,14 +96,13 @@ final class AlexsCavesRuntime {
             new NoteBlockListener(blocks, items, block -> {
                 magnetismService.onBlockRemoved(block);
                 packetRemap.onBlockRemoved(block);
-            }, NoteBlockService.noteblockUpdatesDisabled(NoteBlockService.loadPaperGlobal(plugin))));
+            }));
         registrations.registerListener("alexs-caves-petrified-slab",
             new dev.linqfy.bigCasares.modules.alexscaves.core.block.PetrifiedSlabDrops(items));
         registrations.registerListener("alexs-caves-potted-plants",
             new dev.linqfy.bigCasares.modules.alexscaves.core.block.potted.PottedPlantListener(plugin, items));
         registrations.scheduleRepeating("alexs-caves-block-migration", blocks::tickMigration, 1L, 1L);
         packetRemap.start(registrations);
-        warnAboutBlockUpdates(NoteBlockService.loadPaperGlobal(plugin));
         registrations.registerListener("alexs-caves-craft-guard", new AlexsCavesCraftGuard(items));
         cookingRecipes.addAll(ModCookingRecipes.register(plugin.getServer(), items, plugin.getLogger()));
         // The recipes' exact choices carry the catalog revision, so they follow every catalog reload.
@@ -165,40 +163,6 @@ final class AlexsCavesRuntime {
         worldgen.start(installer);
         if (!damageTypes.loaded()) {
             plugin.getLogger().warning("[AlexsCaves] Damage types del datapack sin cargar: se usan tipos vanilla hasta reiniciar.");
-        }
-    }
-
-    /**
-     * Without Paper's {@code disable-tripwire-updates} and {@code disable-chorus-plant-updates} the blocks that are
-     * not full cubes cannot use tripwire / chorus plant states (vanilla would rewrite them from their neighbours),
-     * so they stay on the note block states, which the client draws as full cubes. Without
-     * {@code disable-noteblock-updates}, vanilla still rewrites note block states in places no event reaches
-     * (piston shape updates, or any change while the module is off), and a vanilla note block can end up looking
-     * like a module block. They are server settings, so only warn.
-     */
-    private void warnAboutBlockUpdates(YamlConfiguration paperGlobal) {
-        List<String> missing = new ArrayList<>();
-        if (!NoteBlockService.updatesDisabled(paperGlobal, "tripwire")) {
-            missing.add("disable-tripwire-updates");
-        }
-        if (!NoteBlockService.updatesDisabled(paperGlobal, "chorus-plant")) {
-            missing.add("disable-chorus-plant-updates");
-        }
-        if (!missing.isEmpty()) {
-            plugin.getLogger().warning("[AlexsCaves] Falta en config/paper-global.yml (block-updates): "
-                + String.join(" y ", missing) + ": true. Sin eso los bloques que no son cubos completos (mejillones, "
-                + "gusanos tubícolas y de hueso, ramas de thornwood, anémonas, esponjas, costillas y barbas de ballena, "
-                + "capas de guano) siguen usando estados de note block y se ven como cubos transparentes, dejando ver "
-                + "a través del piso. Activá las dos opciones y reiniciá el servidor: los chunks ya generados se "
-                + "convierten solos al cargarse.");
-        } else {
-            plugin.getLogger().info("[AlexsCaves] Bloques que no son cubos completos en estados de tripwire y chorus plant "
-                + "(disable-tripwire-updates y disable-chorus-plant-updates activos).");
-        }
-        if (!NoteBlockService.noteblockUpdatesDisabled(paperGlobal)) {
-            plugin.getLogger().warning("[AlexsCaves] Recomendado: block-updates.disable-noteblock-updates: true en "
-                + "config/paper-global.yml. Sin eso, un note block vanilla puede terminar con el estado de un bloque del "
-                + "módulo (pistones, o cambios hechos con el módulo apagado).");
         }
     }
 
