@@ -135,7 +135,7 @@ final class AlexsCavesRuntime {
         registrations.registerListener("alexs-caves-mobs", new ModMobListener(mobs));
         var bossIntegration = new BossIntegrationListener(mobs,
             BossIntegrations.rewards(plugin, config.settings().integration()), config.settings().integration(),
-            dev.linqfy.bigCasares.modules.alexscaves.integration.BossSouls.of(plugin));
+            dev.linqfy.bigCasares.modules.alexscaves.integration.BossSouls.of(plugin, registrations));
         registrations.registerListener("alexs-caves-boss-integration", bossIntegration);
         closeables.add(bossIntegration::close);
         int listenerIndex = 0;

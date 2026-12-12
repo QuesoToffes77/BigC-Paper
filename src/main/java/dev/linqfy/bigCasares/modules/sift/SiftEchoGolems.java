@@ -2,6 +2,7 @@ package dev.linqfy.bigCasares.modules.sift;
 
 import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import com.destroystokyo.paper.entity.Pathfinder;
+import dev.linqfy.bigCasares.modules.netheritequest.BossSoulItem;
 import dev.linqfy.bigCasares.content.ContentItemFactory;
 import dev.linqfy.bigCasares.dimension.runtime.ActiveDimension;
 import dev.linqfy.bigCasares.modules.model.JavaModelGateway;
@@ -473,7 +474,7 @@ final class SiftEchoGolems implements Listener {
             return;
         }
         event.setCancelled(true);
-        if (held.getType() == Material.ECHO_SHARD) {
+        if (held.getType() == Material.ECHO_SHARD && !BossSoulItem.isSoul(held)) {
             if (golem.brain.bondTo(player.getUniqueId(), player.getName())) {
                 if (player.getGameMode() != GameMode.CREATIVE) {
                     held.subtract(1);

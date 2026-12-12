@@ -25,5 +25,7 @@ public enum MissionType {
     WHISPER_SAME_PLAYER,
     BREAK_CURSED_HELMET,
     HORSE_JUMP_COUNT,
+    /** Something another module reports by name (params.event), e.g. "caichet:jarra". */
+    MODULE_EVENT,
     TAME_DINOSAUR
 }

@@ -1,6 +1,7 @@
 package dev.linqfy.bigCasares.modules.alexscaves.integration;
 
 import dev.linqfy.bigCasares.BigCasares;
+import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.modules.netheritequest.BossSoulItem;
 import dev.linqfy.bigCasares.modules.netheritequest.BossSoulRanking;
 import dev.linqfy.bigCasares.modules.netheritequest.NetheriteQuestModule;
@@ -43,15 +44,13 @@ public final class BossSouls {
     }
 
     /** The souls of the server's plugin, their looks registered with the netherite quests; null for another plugin. */
-    public static BossSouls of(Plugin plugin) {
-        if (!(plugin instanceof BigCasares bigCasares)) {
+    public static BossSouls of(Plugin plugin, BukkitRuntimeRegistrations registrations) {
+        if (!(plugin instanceof BigCasares)) {
             return null;
         }
-        NetheriteQuestModule quests = bigCasares.getNetheriteQuestModule();
-        if (quests != null) {
-            SOULS.forEach((bossId, soul) ->
-                quests.registerSoulAppearance(bossId, new BossSoulItem.Appearance(soul.itemModel(bossId), soul.object())));
-        }
+        registrations.ownCleanup("alexs-caves-soul-models", () -> SOULS.keySet().forEach(BossSoulItem::unregisterModel));
+        SOULS.forEach((bossId, soul) ->
+            BossSoulItem.registerAppearance(bossId, new BossSoulItem.Appearance(soul.itemModel(bossId), soul.object())));
         return new BossSouls(plugin, new BossSoulLedger(new File(plugin.getDataFolder(), BossSoulLedger.FILE),
             plugin.getLogger()));
     }
