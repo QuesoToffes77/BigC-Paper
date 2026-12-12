@@ -52,10 +52,19 @@ final class BukkitBloodMoonMobModifier {
         if (matches(settings.blacklist(), enumName, key)) {
             return false;
         }
+        if (isMythicDungeonEntity(entity.getPersistentDataContainer().get(customEntityKey,
+            PersistentDataType.STRING))) {
+            return false;
+        }
         if (!settings.whitelist().isEmpty()) {
             return matches(settings.whitelist(), enumName, key);
         }
         return entity instanceof Enemy;
+    }
+
+    /** Las mazmorras miticas ajustan las estadisticas de sus propias entidades. */
+    static boolean isMythicDungeonEntity(String customEntity) {
+        return customEntity != null && (customEntity.equals("mythic-dungeons") || customEntity.startsWith("myth-"));
     }
 
     private static boolean matches(Set<String> configured, String enumName, String key) {

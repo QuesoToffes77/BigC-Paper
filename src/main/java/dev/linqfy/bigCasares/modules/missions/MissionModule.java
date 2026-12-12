@@ -250,6 +250,33 @@ public final class MissionModule implements PluginModule {
         }
     }
 
+    /** Marks {@code marker} on every assigned mission of the given type; progress is the number of distinct markers. */
+    public void markWhere(Player player, MissionType type, Predicate<MissionDefinition> filter, String marker) {
+        MissionPlayerState state = getOrCreateState(player);
+        MissionPlayerState updated = state;
+        for (MissionScope scope : MissionScope.values()) {
+            for (MissionAssignment assignment : assignmentsFor(updated, scope).values()) {
+                MissionDefinition definition = assignment.definition();
+                if (definition.type() == type && filter.test(definition)) {
+                    updated = playerMissionService.addProgressMarker(updated, scope, definition.id(), marker);
+                }
+            }
+        }
+        if (updated != state) {
+            cacheUpdated(updated);
+        }
+    }
+
+    /** Like {@code incrementWhere} by one, for a player who may have disconnected before earning it. */
+    public void creditEvenIfOffline(UUID playerId, MissionType type, Predicate<MissionDefinition> filter) {
+        Player player = Bukkit.getPlayer(playerId);
+        if (player != null) {
+            incrementWhere(player, type, filter, 1);
+        } else if (enabled && !stateCache.containsKey(playerId)) {
+            OfflineMissionCredit.increment(storage, playerMissionService, playerId, type, filter);
+        }
+    }
+
     /** Counts one occurrence of a named module event (see {@link MissionType#MODULE_EVENT}). */
     public void recordModuleEvent(Player player, String event, int delta) {
         incrementWhere(player, MissionType.MODULE_EVENT, definition -> matchesModuleEvent(definition, event), delta);
