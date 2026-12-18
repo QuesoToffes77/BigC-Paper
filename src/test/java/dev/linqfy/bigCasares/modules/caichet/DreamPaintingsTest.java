@@ -32,6 +32,8 @@ class DreamPaintingsTest {
 
     private static final ClassLoader LOADER = DreamPaintingsTest.class.getClassLoader();
     private static final int PIXELS_PER_BLOCK = 128;
+    /** Los cuadros familiares van a x64. */
+    private static final Set<String> AT_64 = Set.of("juntada_familiar", "dia_familiar_parque", "familia_amorosa");
 
     private static JsonObject variantJson(String id) throws IOException {
         String resource = CaiChetDatapack.RESOURCE_ROOT + "data/caichet/painting_variant/" + id + ".json";
@@ -81,8 +83,9 @@ class DreamPaintingsTest {
             assertTrue(Files.isRegularFile(file), "falta " + file);
             BufferedImage image = ImageIO.read(file.toFile());
             assertNotNull(image, "no es un PNG: " + file);
-            assertEquals(variant.width() * PIXELS_PER_BLOCK, image.getWidth(), variant.id() + " ancho en pixeles");
-            assertEquals(variant.height() * PIXELS_PER_BLOCK, image.getHeight(), variant.id() + " alto en pixeles");
+            int pixelsPerBlock = AT_64.contains(variant.id()) ? 64 : PIXELS_PER_BLOCK;
+            assertEquals(variant.width() * pixelsPerBlock, image.getWidth(), variant.id() + " ancho en pixeles");
+            assertEquals(variant.height() * pixelsPerBlock, image.getHeight(), variant.id() + " alto en pixeles");
         }
     }
 
