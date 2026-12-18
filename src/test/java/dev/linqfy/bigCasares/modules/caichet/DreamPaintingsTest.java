@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Los once cuadros: JSON del datapack, texturas con el tamaño justo, claves y reglas del drop. */
+/** Los catorce cuadros: JSON del datapack, texturas con el tamaño justo, claves y reglas del drop. */
 class DreamPaintingsTest {
 
     private static final ClassLoader LOADER = DreamPaintingsTest.class.getClassLoader();
@@ -44,12 +44,13 @@ class DreamPaintingsTest {
     }
 
     @Test
-    void thereAreElevenPaintingsWithUniqueIds() {
-        assertEquals(11, DreamPaintings.ALL.size());
+    void thereAreFourteenPaintingsWithUniqueIds() {
+        assertEquals(14, DreamPaintings.ALL.size());
         Set<String> ids = new HashSet<>(DreamPaintings.ids());
         assertEquals(DreamPaintings.ALL.size(), ids.size());
         assertEquals(Set.of("retrato", "laptop", "pintor", "esfera", "gotico", "grito", "cena", "creatif",
-            "forgeron", "programmeur", "chef_de_projet"), ids);
+            "forgeron", "programmeur", "chef_de_projet", "juntada_familiar", "dia_familiar_parque",
+            "familia_amorosa"), ids);
     }
 
     @Test
@@ -106,7 +107,7 @@ class DreamPaintingsTest {
             }, warnings::add));
         }
         assertEquals(DreamPaintings.ids().stream().map(id -> new NamespacedKey("caichet", id)).toList(), asked);
-        assertEquals(11, warnings.size());
+        assertEquals(14, warnings.size());
         assertTrue(warnings.getFirst().contains("caichet:retrato"));
     }
 
