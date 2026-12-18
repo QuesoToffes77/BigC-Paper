@@ -6,6 +6,10 @@ import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
 import dev.linqfy.bigCasares.modules.model.BetterModelAssetInstaller;
 import dev.linqfy.bigCasares.platform.ClientPlatform;
+import kr.toxicity.model.api.BetterModel;
+import kr.toxicity.model.api.bukkit.event.BukkitEventApplication;
+import kr.toxicity.model.api.event.CreateEntityTrackerEvent;
+import kr.toxicity.model.api.event.ModelEventListener;
 import org.bukkit.NamespacedKey;
 
 /** La Silla de Ruedas: se coloca en el piso, anda más rápido que cualquier caballo y cada salto es un backflip. */
@@ -40,21 +44,32 @@ public final class WheelchairModule implements PluginModule {
             return;
         }
         BukkitRuntimeRegistrations registrations = new BukkitRuntimeRegistrations(plugin, scope);
-        BetterModelAssetInstaller.installWheelchairModels(plugin);
-
         WheelchairItem item = new WheelchairItem(
             plugin.getCustomItemRegistry(), new NamespacedKey(plugin, WheelchairItem.ID));
         plugin.getCustomItemRegistry().register(item);
         scope.register("wheelchair-item", () -> plugin.getCustomItemRegistry().unregister(WheelchairItem.ID));
 
+        FlipGhosts ghosts = FlipGhosts.bukkit(plugin);
+        ghosts.recover();
         WheelchairModels models = new WheelchairModels(
-            player -> plugin.resolvePlayerPlatform(player) != ClientPlatform.BEDROCK, plugin.getLogger());
+            player -> plugin.resolvePlayerPlatform(player) != ClientPlatform.BEDROCK, plugin.getLogger(),
+            new WheelchairSkins(), ghosts);
+        // antes de instalar los modelos: al recargarse, BetterModel rearma las sillas que ya están cargadas
+        ModelEventListener created = BetterModel.eventBus().subscribe(
+            BukkitEventApplication.of(plugin), CreateEntityTrackerEvent.class, models::onCreated);
+        scope.register("wheelchair-model-events", created::unregister);
+        BetterModelAssetInstaller.installWheelchairModels(plugin);
+
         WheelchairRuntime runtime = new WheelchairRuntime(
-            plugin, item, WheelchairSettings.load(plugin.getConfig()), models);
+            new NamespacedKey(plugin, WheelchairItem.ID),
+            new NamespacedKey(plugin, WheelchairRuntime.CUSTOM_ENTITY_KEY),
+            item::matches, () -> item.createItemStack(1), WheelchairSettings.load(plugin.getConfig()), models,
+            new BukkitWheelchairPlatform(), plugin.getLogger());
         registrations.ownCleanup("wheelchair-runtime", runtime::shutdown);
         registrations.registerListener("wheelchair-listener", new WheelchairListener(runtime,
             task -> plugin.getServer().getScheduler().runTask(plugin, registrations.guard(task))));
         registrations.scheduleDelayed("wheelchair-model-reinstall", () -> {
+            ghosts.recover();
             BetterModelAssetInstaller.installWheelchairModels(plugin);
             runtime.trackLoaded();
         }, DELAYED_MODEL_INSTALL_TICKS);

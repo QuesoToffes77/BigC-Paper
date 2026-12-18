@@ -42,24 +42,27 @@ final class WheelchairSkins {
         "a3bd16079f764cd541e072e888fe43885e711f98658323db0f9a6045da91ee7a",
         "f5dddb41dcafef616e959c2817808e0be741c89ffbfed39134a13e75b811863d");
 
-    private WheelchairSkins() {
-    }
+    private final SkinRequests requests = new SkinRequests();
 
     /** Pide la skin para que esté lista en el primer salto. */
-    static void preload(Player player) {
+    void preload(Player player) {
         ready(player);
     }
 
-    /** El perfil a mostrar, o vacío si su skin todavía no llegó; en ese caso queda pedida. */
-    static Optional<ModelProfile.Uncompleted> ready(Player player) {
+    /** El perfil a mostrar, o vacío si su skin todavía no llegó; en ese caso queda pedida, una vez. */
+    Optional<ModelProfile.Uncompleted> ready(Player player) {
         ModelProfile own = ModelProfile.of(BukkitAdapter.adapt(player));
         ModelProfile.Uncompleted profile =
             (own.skin().skin() == null ? defaultProfile(player.getUniqueId()) : own).asUncompleted();
         SkinManager skins = BetterModel.platform().skinManager();
-        var loading = skins.complete(profile);
-        boolean loaded = loading.isDone() && !loading.isCompletedExceptionally()
-            && loading.join() != null && loading.join() != skins.fallback();
+        boolean loaded = requests.ready(player.getUniqueId(), profile.info().id(),
+            () -> skins.complete(profile).thenApply(skin -> skin != null && skin != skins.fallback()),
+            System.currentTimeMillis());
         return loaded ? Optional.of(profile) : Optional.empty();
+    }
+
+    void forget(UUID player) {
+        requests.forget(player);
     }
 
     /** La misma skin que el cliente le pone a ese jugador cuando no tiene una propia. */

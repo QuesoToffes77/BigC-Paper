@@ -17,11 +17,12 @@ record WheelchairSettings(double speed, double jumpStrength) {
             return new WheelchairSettings(DEFAULT_SPEED, DEFAULT_JUMP_STRENGTH);
         }
         return new WheelchairSettings(
-            clamp(section.getDouble("speed", DEFAULT_SPEED), 1.0, 40.0),
-            clamp(section.getDouble("jump-strength", DEFAULT_JUMP_STRENGTH), 0.1, 2.0));
+            clamp(section.getDouble("speed", DEFAULT_SPEED), DEFAULT_SPEED, 1.0, 40.0),
+            clamp(section.getDouble("jump-strength", DEFAULT_JUMP_STRENGTH), DEFAULT_JUMP_STRENGTH, 0.1, 2.0));
     }
 
-    private static double clamp(double value, double min, double max) {
-        return Math.max(min, Math.min(max, value));
+    /** {@code .nan} o {@code .inf} en el YAML dejarían la silla sin poder moverse: se usa el valor por defecto. */
+    private static double clamp(double value, double fallback, double min, double max) {
+        return Double.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
     }
 }

@@ -56,7 +56,7 @@ final class WheelchairListener implements Listener {
             return; // abre el cofre, la puerta...
         }
         event.setCancelled(true);
-        if (!runtime.place(spot(event, clicked, player))) {
+        if (!runtime.place(spot(event, clicked, player), player, clicked, event.getBlockFace(), event.getHand())) {
             return;
         }
         player.swingHand(event.getHand());
@@ -99,7 +99,7 @@ final class WheelchairListener implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        runtime.dismounted(event.getPlayer());
+        runtime.left(event.getPlayer());
     }
 
     // ---------------------------------------------------------------- romper
@@ -158,7 +158,7 @@ final class WheelchairListener implements Listener {
     public void onAdd(EntityAddToWorldEvent event) {
         Entity entity = event.getEntity();
         if (runtime.isChair(entity)) {
-            // al tick siguiente: recién ahí BetterModel puede engancharse a la entidad
+            // al tick siguiente: recién ahí BetterModel puede engancharse a la entidad (si la silla sigue ahí)
             nextTick.accept(() -> runtime.track(entity));
         }
     }
