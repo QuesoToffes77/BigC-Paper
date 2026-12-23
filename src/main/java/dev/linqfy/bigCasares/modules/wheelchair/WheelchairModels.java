@@ -40,6 +40,7 @@ final class WheelchairModels implements ChairModels {
     private final WheelchairSkins skins;
     private final FlipGhosts ghosts;
     private final Flips<EntityTracker> flips = new Flips<>();
+    private final FirstTime<EntityTracker> restricted = new FirstTime<>();
     private boolean warned;
 
     WheelchairModels(Predicate<UUID> showModelTo, Logger logger, WheelchairSkins skins, FlipGhosts ghosts) {
@@ -177,9 +178,13 @@ final class WheelchairModels implements ChairModels {
 
     /**
      * {@code EntityTracker.spawnCondition} llegó en BetterModel 3.5.0 y BigCasares compila contra 3.2.0: se llama si
-     * el servidor lo tiene. Sin él, todos ven el modelo.
+     * el servidor lo tiene. Sin él, todos ven el modelo. Una sola vez por tracker: cada llamada agrega otra condición a
+     * las anteriores en vez de reemplazarlas.
      */
     private void restrictViewers(EntityTracker tracker) {
+        if (!restricted.of(tracker)) {
+            return;
+        }
         Predicate<PlatformPlayer> condition = player -> showModelTo.test(player.uuid());
         try {
             tracker.getClass().getMethod("spawnCondition", Predicate.class).invoke(tracker, condition);

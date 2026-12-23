@@ -575,7 +575,6 @@ public final class BigCasares extends JavaPlugin {
         moduleManager.register(airdropModule);
         moduleManager.register(grapplingHookModule);
         moduleManager.register(gliderModule);
-        moduleManager.register(new WheelchairModule(this));
         moduleManager.register(mobScalingModule);
         moduleManager.register(new VillagerMoodModule(this));
 
@@ -607,6 +606,8 @@ public final class BigCasares extends JavaPlugin {
         moduleManager.register(customContentModule);
         moduleManager.register(siftModule);
         moduleManager.register(toffyModule);
+        // After every module that protects at HIGHEST (vanish, End event, Toffy): a refused hit must not break the chair.
+        moduleManager.register(new WheelchairModule(this));
         moduleManager.register(discordIntegrationModule);
         // Registered last: it wires itself to the Discord gateway and is disabled first, releasing limbo players
         // while every other module is still active.

@@ -2,6 +2,7 @@ package dev.linqfy.bigCasares.modules.wheelchair;
 
 import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
 import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
@@ -22,11 +23,16 @@ import org.bukkit.event.entity.EntityTransformEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.vehicle.VehicleEnterEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.function.Consumer;
 
+/**
+ * Colocar, sentarse y romper actúan en HIGHEST, y el módulo se registra después de los que protegen en esa prioridad:
+ * cuando llegan acá, todos los que podían impedirlo ya respondieron.
+ */
 final class WheelchairListener implements Listener {
 
     /** El daño de caer unos seis bloques, lo que aguanta un caballo sin lastimarse. */
@@ -43,7 +49,7 @@ final class WheelchairListener implements Listener {
 
     // ---------------------------------------------------------------- colocar
 
-    @EventHandler(priority = EventPriority.HIGH)
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onPlace(PlayerInteractEvent event) {
         Block clicked = event.getClickedBlock();
         ItemStack stack = event.getItem();
@@ -79,7 +85,7 @@ final class WheelchairListener implements Listener {
     // ---------------------------------------------------------------- manejar
 
     /** Reemplaza todo lo que haría el animal: con cualquier cosa en la mano, uno se sienta. */
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInteract(PlayerInteractEntityEvent event) {
         if (!runtime.isChair(event.getRightClicked())) {
             return;
@@ -97,6 +103,14 @@ final class WheelchairListener implements Listener {
         }
     }
 
+    /** Un bote o una vagoneta la levantarían al chocarla, como a cualquier animal, con el que la maneja y todo. */
+    @EventHandler(ignoreCancelled = true)
+    public void onBoarding(VehicleEnterEvent event) {
+        if (runtime.isChair(event.getEntered())) {
+            event.setCancelled(true);
+        }
+    }
+
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         runtime.left(event.getPlayer());
@@ -104,12 +118,15 @@ final class WheelchairListener implements Listener {
 
     // ---------------------------------------------------------------- romper
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {
         Entity chair = event.getEntity();
         DamageCause cause = event.getCause();
         if (!runtime.isChair(chair) || cause == DamageCause.VOID || cause == DamageCause.KILL) {
             return; // el vacío y /kill sí la sacan
+        }
+        if (event instanceof HarmProbeEvent) {
+            return; // pregunta si se la puede golpear, no la golpea
         }
         event.setCancelled(true);
         if (WheelchairHits.counts(cause)) {

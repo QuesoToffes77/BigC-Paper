@@ -1,15 +1,21 @@
 package dev.linqfy.bigCasares.modules.wheelchair;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import org.bukkit.Input;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.entity.Boat;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Pig;
 import org.bukkit.entity.Player;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
+import org.bukkit.event.vehicle.VehicleEnterEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -108,6 +114,23 @@ class WheelchairLifecycleTest {
     }
 
     @Test
+    void askingWhetherItCanBeHitDoesNotHitIt() {
+        FakeChair chair = world.chair();
+        DamageSource source = fake(DamageSource.class, Map.of());
+        WheelchairListener listener = new WheelchairListener(runtime, Runnable::run);
+
+        HarmProbeEvent question = new HarmProbeEvent(player("Ana"), chair.entity, DamageCause.ENTITY_ATTACK, source);
+        listener.onDamage(question);
+        assertFalse(question.isCancelled(), "nothing protects the chair");
+        assertTrue(log.isEmpty(), "the question neither shakes it nor adds up towards breaking it");
+
+        EntityDamageEvent hit = new EntityDamageEvent(chair.entity, DamageCause.ENTITY_ATTACK, source, 1.0);
+        listener.onDamage(hit);
+        assertTrue(hit.isCancelled(), "the animal under the chair is never hurt");
+        assertEquals(List.of("hurt-model", "hurt"), log);
+    }
+
+    @Test
     void aChairLeavingTheWorldLetsGoOfItsModelAndItsRider() {
         FakeChair chair = world.chair();
         Player rider = player("Ana");
@@ -140,6 +163,18 @@ class WheelchairLifecycleTest {
     }
 
     @Test
+    void aBoatDoesNotPickUpTheChairButStillTakesPlayers() {
+        WheelchairListener listener = new WheelchairListener(runtime, Runnable::run);
+        Boat boat = fake(Boat.class, Map.of());
+        VehicleEnterEvent chair = new VehicleEnterEvent(boat, world.chair().entity);
+        VehicleEnterEvent player = new VehicleEnterEvent(boat, player("Ana"));
+        listener.onBoarding(chair);
+        listener.onBoarding(player);
+        assertTrue(chair.isCancelled());
+        assertFalse(player.isCancelled());
+    }
+
+    @Test
     void notANumberInTheConfigFallsBackToTheDefaults() {
         org.bukkit.configuration.file.YamlConfiguration config = new org.bukkit.configuration.file.YamlConfiguration();
         config.set("wheelchair.speed", Double.NaN);
@@ -158,6 +193,18 @@ class WheelchairLifecycleTest {
         runtime.shutdown();
         assertEquals(List.of("restoreRiders", "detach"), log);
         assertEquals(0, runtime.drivenChairs());
+    }
+
+    // ------------------------------------------------------------------ el modelo
+
+    @Test
+    void eachModelIsSetUpOnceEvenIfItEqualsAnother() {
+        FirstTime<String> restricted = new FirstTime<>();
+        String one = new String("bigcasares_wheelchair");
+        String other = new String("bigcasares_wheelchair");
+        assertTrue(restricted.of(one));
+        assertFalse(restricted.of(one), "a second viewer condition would pile up on the first");
+        assertTrue(restricted.of(other), "BetterModel trackers of the same model are equal, but each needs its own");
     }
 
     // ------------------------------------------------------------------ el giro
