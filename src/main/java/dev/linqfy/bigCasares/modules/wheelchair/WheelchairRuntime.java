@@ -35,6 +35,8 @@ final class WheelchairRuntime {
 
     /** Clave que todos los módulos usan para no tocar las entidades de los demás. */
     static final String CUSTOM_ENTITY_KEY = "custom_entity";
+    /** El cliente suaviza el movimiento: dibuja la silla donde estaba hace estos ticks, y las partículas al instante. */
+    private static final double VIEW_DELAY_TICKS = 3.0;
     private static final double MAX_MOVE = 8.0;
     private static final double BODY_WIDTH = 0.7;
     private static final double BODY_HEIGHT = 0.8;
@@ -181,14 +183,22 @@ final class WheelchairRuntime {
         Input input = rider.getCurrentInput();
         float yaw = rider.getLocation().getYaw();
         platform.face(chair, yaw);
+        int left = axis(input.isLeft(), input.isRight());
         Vector velocity = WheelchairDrive.steer(moved, yaw,
-            axis(input.isForward(), input.isBackward()), axis(input.isLeft(), input.isRight()),
+            axis(input.isForward(), input.isBackward()), left,
             settings.speed(), chair.isOnGround());
         boolean jumping = input.isJump() && chair.isOnGround();
         if (jumping) {
             velocity.setY(settings.jumpStrength());
         }
         chair.setVelocity(velocity);
+        // lo que se ve va después de moverla: si algo de eso falla, la silla anda igual
+        models.roll(chair, moved.dot(WheelchairDrive.ahead(yaw)));
+        // en el aire no: el modelo está girando y el fuego saldría de cualquier lado
+        if (left != 0 && chair.isOnGround()) {
+            Location seen = chair.getLocation().subtract(moved.clone().setY(0.0).multiply(VIEW_DELAY_TICKS));
+            platform.thrust(seen, yaw, -left); // empuja el del lado contrario
+        }
         if (jumping) {
             models.backflip(chair, rider, WheelchairJump.animationSpeed(settings.jumpStrength()), now);
             platform.jumped(chair.getLocation());

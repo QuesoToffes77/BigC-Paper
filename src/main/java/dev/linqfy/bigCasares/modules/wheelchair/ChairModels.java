@@ -15,6 +15,9 @@ interface ChairModels {
 
     void hurt(Entity chair);
 
+    /** Gira las ruedas lo que avanzó en este tick, en bloques; negativo, marcha atrás. */
+    void roll(Entity chair, double blocks);
+
     void backflip(Entity chair, Player rider, float speed, long now);
 
     /** Se sentó: se le pide la skin para que esté lista en el primer salto. */

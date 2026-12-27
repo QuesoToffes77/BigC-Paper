@@ -1,8 +1,10 @@
 package dev.linqfy.bigCasares.modules.wheelchair;
 
+import com.google.common.collect.MapMaker;
 import kr.toxicity.model.api.BetterModel;
 import kr.toxicity.model.api.animation.AnimationIterator;
 import kr.toxicity.model.api.animation.AnimationModifier;
+import kr.toxicity.model.api.bone.RenderedBone;
 import kr.toxicity.model.api.bukkit.platform.BukkitAdapter;
 import kr.toxicity.model.api.event.CreateEntityTrackerEvent;
 import kr.toxicity.model.api.platform.PlatformPlayer;
@@ -15,10 +17,12 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
 
 /**
@@ -29,6 +33,8 @@ final class WheelchairModels implements ChairModels {
 
     static final String CHAIR = "bigcasares_wheelchair";
     static final String RIDER = "bigcasares_wheelchair_rider";
+    private static final List<String> WHEELS = List.of("wheel_left", "wheel_right");
+    private static final List<String> CASTERS = List.of("caster_left", "caster_right");
     private static final String BACKFLIP = "backflip";
     private static final String HURT = "hurt";
     /** Margen después del final previsto del giro, por si el aviso de la animación no llega. */
@@ -41,6 +47,8 @@ final class WheelchairModels implements ChairModels {
     private final FlipGhosts ghosts;
     private final Flips<EntityTracker> flips = new Flips<>();
     private final FirstTime<EntityTracker> restricted = new FirstTime<>();
+    /** Por tracker y por identidad, como {@link FirstTime}: si BetterModel lo rearma, hay que engancharle las ruedas. */
+    private final Map<EntityTracker, WheelRoll> rolls = new MapMaker().weakKeys().makeMap();
     private boolean warned;
 
     WheelchairModels(Predicate<UUID> showModelTo, Logger logger, WheelchairSkins skins, FlipGhosts ghosts) {
@@ -68,6 +76,25 @@ final class WheelchairModels implements ChairModels {
     @Override
     public void hurt(Entity chair) {
         tracker(chair).ifPresent(tracker -> tracker.animate(HURT, AnimationModifier.DEFAULT_WITH_PLAY_ONCE));
+    }
+
+    @Override
+    public void roll(Entity chair, double blocks) {
+        BetterModel.registry(BukkitAdapter.adapt(chair)).map(registry -> registry.tracker(CHAIR))
+            .ifPresent(tracker -> rolls.computeIfAbsent(tracker, WheelchairModels::hookWheels).advance(blocks));
+    }
+
+    private static WheelRoll hookWheels(EntityTracker tracker) {
+        WheelRoll roll = new WheelRoll();
+        WHEELS.forEach(wheel -> spin(tracker.bone(wheel), roll::wheels));
+        CASTERS.forEach(caster -> spin(tracker.bone(caster), roll::casters));
+        return roll;
+    }
+
+    private static void spin(RenderedBone wheel, Supplier<Float> angle) {
+        if (wheel != null) {
+            wheel.addLocalRotModifier(bone -> true, rotation -> rotation.rotateX(angle.get()));
+        }
     }
 
     @Override

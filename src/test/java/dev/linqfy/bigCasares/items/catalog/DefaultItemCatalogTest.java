@@ -106,7 +106,7 @@ class DefaultItemCatalogTest {
         CustomItemDefinition wheelchair = catalog.require("wheelchair");
         assertEquals("wheelchair", wheelchair.mechanic());
         assertEquals(1, wheelchair.maxStackSize());
-        assertEquals(List.of("  I", "III", "S S"), wheelchair.recipeDefinition().orElseThrow().shape());
+        assertEquals(List.of("I  ", "III", "S S"), wheelchair.recipeDefinition().orElseThrow().shape());
         assertEquals(java.util.Map.of('I', "IRON_INGOT", 'S', "SLIME_BALL"),
             wheelchair.recipeDefinition().orElseThrow().ingredients());
         CustomItemDefinition bat = catalog.require("sahurs_bat");

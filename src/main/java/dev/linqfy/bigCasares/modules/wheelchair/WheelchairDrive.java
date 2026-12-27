@@ -23,11 +23,7 @@ final class WheelchairDrive {
      * @param topSpeed velocidad máxima en bloques por segundo
      */
     static Vector steer(Vector velocity, float yaw, int forward, int left, double topSpeed, boolean onGround) {
-        double angle = Math.toRadians(yaw);
-        Vector wanted = new Vector(
-            -Math.sin(angle) * forward + Math.cos(angle) * left,
-            0.0,
-            Math.cos(angle) * forward + Math.sin(angle) * left);
+        Vector wanted = ahead(yaw).multiply(forward).add(left(yaw).multiply(left));
         if (forward != 0 || left != 0) {
             wanted.normalize().multiply(topSpeed / TICKS_PER_SECOND * (forward < 0 ? REVERSE : 1.0));
         }
@@ -36,5 +32,16 @@ final class WheelchairDrive {
             velocity.getX() + (wanted.getX() - velocity.getX()) * grip,
             velocity.getY(),
             velocity.getZ() + (wanted.getZ() - velocity.getZ()) * grip);
+    }
+
+    /** Hacia dónde apunta la silla, en el piso. */
+    static Vector ahead(float yaw) {
+        double angle = Math.toRadians(yaw);
+        return new Vector(-Math.sin(angle), 0.0, Math.cos(angle));
+    }
+
+    static Vector left(float yaw) {
+        double angle = Math.toRadians(yaw);
+        return new Vector(Math.cos(angle), 0.0, Math.sin(angle));
     }
 }

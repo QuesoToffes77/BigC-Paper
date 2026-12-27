@@ -39,5 +39,8 @@ interface WheelchairPlatform {
 
     void jumped(Location at);
 
+    /** El cohetito de un costado tira fuego hacia afuera: {@code side} 1 el izquierdo, -1 el derecho. */
+    void thrust(Location at, float yaw, int side);
+
     void noRoom(Player player);
 }

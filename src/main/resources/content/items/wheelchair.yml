@@ -14,7 +14,7 @@ max-stack-size: 1
 recipe:
   key: wheelchair_recipe
   result-amount: 1
-  shape: ["  I", "III", "S S"]
+  shape: ["I  ", "III", "S S"]
   ingredients:
     I: IRON_INGOT
     S: SLIME_BALL

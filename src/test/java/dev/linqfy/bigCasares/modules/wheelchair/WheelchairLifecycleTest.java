@@ -163,6 +163,63 @@ class WheelchairLifecycleTest {
     }
 
     @Test
+    void goingSidewaysFiresTheRocketOnTheOtherSide() {
+        for (String key : List.of("isLeft", "isRight", "isForward")) {
+            FakeChair chair = world.chair();
+            Input input = fake(Input.class, Map.of(key, args -> true));
+            runtime.mount(chair.entity, fake(Player.class, Map.of("getCurrentInput", args -> input,
+                "getUniqueId", args -> UUID.randomUUID(),
+                "getLocation", args -> new Location(null, 0.0, 64.0, 0.0, 0.0F, 0.0F))));
+            runtime.tick();
+            runtime.forget(chair.entity);
+            assertEquals(switch (key) {
+                case "isLeft" -> List.of("thrust -1", "detach");
+                case "isRight" -> List.of("thrust 1", "detach");
+                default -> List.of("detach");
+            }, log, key);
+        }
+        assertEquals(3, models.rolled.size());
+    }
+
+    @Test
+    void theFireComesOutWhereTheClientStillDrawsTheChair() {
+        FakeChair chair = world.chair();
+        Input left = fake(Input.class, Map.of("isLeft", args -> true));
+        runtime.mount(chair.entity, fake(Player.class, Map.of("getCurrentInput", args -> left,
+            "getUniqueId", args -> UUID.randomUUID(),
+            "getLocation", args -> new Location(null, 0.0, 64.0, 0.0, 0.0F, 0.0F))));
+        chair.x += 0.5;
+        runtime.tick();
+        assertEquals(1.0 - 3 * 0.5, platform.thrustAt.getX(), 1.0E-9);
+        assertEquals(64.0, platform.thrustAt.getY(), 1.0E-9);
+    }
+
+    @Test
+    void aModelThatFailsDoesNotStopTheChair() {
+        FakeChair chair = world.chair();
+        models.failing = true;
+        runtime.mount(chair.entity, player("Ana"));
+        runtime.tick();
+        runtime.tick();
+        assertEquals(2, chair.velocities.size());
+        assertEquals(1, warnings.size());
+    }
+
+    @Test
+    void wheelsTurnWithTheDistanceAndBackwardsInReverse() {
+        WheelRoll roll = new WheelRoll();
+        roll.advance(0.1);
+        assertEquals(0.1 / WheelRoll.WHEEL_RADIUS, roll.wheels(), 1.0E-5);
+        assertEquals(0.1 / WheelRoll.CASTER_RADIUS, roll.casters(), 1.0E-5);
+        roll.advance(-0.1);
+        assertEquals(0.0, roll.wheels(), 1.0E-5);
+        roll.advance(0.0);
+        assertEquals(0.0, roll.wheels(), 1.0E-5, "parked, they stay where they stopped");
+        roll.advance(-5.0);
+        assertEquals(-WheelRoll.MAX_WHEEL_STEP, roll.wheels(), 1.0E-5, "never so fast that they seem to go the other way");
+    }
+
+    @Test
     void aBoatDoesNotPickUpTheChairButStillTakesPlayers() {
         WheelchairListener listener = new WheelchairListener(runtime, Runnable::run);
         Boat boat = fake(Boat.class, Map.of());
@@ -436,6 +493,8 @@ class WheelchairLifecycleTest {
 
     private static final class FakeModels implements ChairModels {
         private final List<String> log;
+        boolean failing;
+        final List<Double> rolled = new ArrayList<>();
         int ticks;
 
         FakeModels(List<String> log) {
@@ -454,6 +513,14 @@ class WheelchairLifecycleTest {
         @Override
         public void hurt(Entity chair) {
             log.add("hurt-model");
+        }
+
+        @Override
+        public void roll(Entity chair, double blocks) {
+            if (failing) {
+                throw new IllegalStateException("model without wheels");
+            }
+            rolled.add(blocks);
         }
 
         @Override
@@ -489,6 +556,7 @@ class WheelchairLifecycleTest {
         private final List<String> log;
         boolean allow = true;
         boolean blocked;
+        Location thrustAt;
         List<World> worlds = List.of();
 
         FakePlatform(List<String> log) {
@@ -546,6 +614,12 @@ class WheelchairLifecycleTest {
         }
 
         @Override
+        public void thrust(Location at, float yaw, int side) {
+            log.add("thrust " + side);
+            thrustAt = at;
+        }
+
+        @Override
         public void noRoom(Player player) {
             log.add("noRoom");
         }
@@ -557,6 +631,7 @@ class WheelchairLifecycleTest {
         final List<Entity> passengers = new ArrayList<>();
         final UUID id = UUID.randomUUID();
         boolean valid = true;
+        double x = 0.5;
         final Pig entity;
 
         FakeChair(World world) {
@@ -574,7 +649,7 @@ class WheelchairLifecycleTest {
             });
             answers.put("getUniqueId", args -> id);
             answers.put("getWorld", args -> world);
-            answers.put("getLocation", args -> new Location(world, 0.5, 64.0, 0.5));
+            answers.put("getLocation", args -> new Location(world, x, 64.0, 0.5));
             answers.put("getVelocity", args -> new Vector());
             answers.put("isOnGround", args -> true);
             answers.put("setVelocity", args -> velocities.add((Vector) args[0]));

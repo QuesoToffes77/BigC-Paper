@@ -19,6 +19,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.entity.EntityPlaceEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.util.BoundingBox;
+import org.bukkit.util.Vector;
 
 import java.util.List;
 
@@ -30,6 +31,13 @@ final class BukkitWheelchairPlatform implements WheelchairPlatform {
     private static final double NO_HEARTS = 1.0;
     /** Sube un bloque sin saltar, como un caballo. */
     private static final double STEP_HEIGHT = 1.0;
+
+    /** Dónde está la boca de cada cohetito en el modelo, en bloques: al costado, hacia arriba y hacia atrás. */
+    private static final double NOZZLE_SIDE = 12.2 / 16.0;
+    private static final double NOZZLE_UP = 17.6 / 16.0;
+    private static final double NOZZLE_BACK = 6.1 / 16.0;
+    private static final double EXHAUST_SPEED = 0.18;
+    private static final List<Particle> EXHAUST = List.of(Particle.FLAME, Particle.SMALL_FLAME, Particle.SMOKE);
 
     @Override
     public long currentTick() {
@@ -95,6 +103,19 @@ final class BukkitWheelchairPlatform implements WheelchairPlatform {
     @Override
     public void jumped(Location at) {
         at.getWorld().playSound(at, Sound.ENTITY_SLIME_JUMP, SoundCategory.NEUTRAL, 1.0F, 1.0F);
+    }
+
+    @Override
+    public void thrust(Location at, float yaw, int side) {
+        Vector ahead = WheelchairDrive.ahead(yaw);
+        Vector outwards = WheelchairDrive.left(yaw).multiply(side);
+        Location nozzle = at.clone().add(outwards.clone().multiply(NOZZLE_SIDE))
+            .subtract(ahead.multiply(NOZZLE_BACK)).add(0.0, NOZZLE_UP, 0.0);
+        // con cantidad 0 el desplazamiento es la dirección en la que sale
+        for (Particle particle : EXHAUST) {
+            at.getWorld().spawnParticle(particle, nozzle, 0,
+                outwards.getX(), outwards.getY(), outwards.getZ(), EXHAUST_SPEED);
+        }
     }
 
     @Override
