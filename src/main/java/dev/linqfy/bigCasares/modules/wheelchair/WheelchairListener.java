@@ -175,6 +175,7 @@ final class WheelchairListener implements Listener {
     public void onAdd(EntityAddToWorldEvent event) {
         Entity entity = event.getEntity();
         if (runtime.isChair(entity)) {
+            runtime.conceal(entity);
             // al tick siguiente: recién ahí BetterModel puede engancharse a la entidad (si la silla sigue ahí)
             nextTick.accept(() -> runtime.track(entity));
         }

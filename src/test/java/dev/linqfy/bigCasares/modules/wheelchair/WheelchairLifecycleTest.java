@@ -69,7 +69,11 @@ class WheelchairLifecycleTest {
         FakeChair chair = world.spawned.getFirst();
         assertTrue(runtime.isChair(chair.entity));
         assertEquals("wheelchair", chair.data.get(CUSTOM_KEY), "mob scaling and blood moon skip it");
-        assertEquals(List.of("dress", "allowPlacement", "placed"), log);
+        assertEquals(List.of("conceal", "dress", "allowPlacement", "placed"), log);
+        assertTrue(chair.invisible, "the animal is not seen before its model covers it");
+        log.clear();
+        runtime.track(chair.entity);
+        assertEquals(List.of("dress", "attach", "reveal"), log);
         assertTrue(chair.valid);
     }
 
@@ -503,6 +507,7 @@ class WheelchairLifecycleTest {
 
         @Override
         public void attach(Entity chair) {
+            log.add("attach");
         }
 
         @Override
@@ -632,6 +637,7 @@ class WheelchairLifecycleTest {
         final UUID id = UUID.randomUUID();
         boolean valid = true;
         double x = 0.5;
+        boolean invisible;
         final Pig entity;
 
         FakeChair(World world) {
@@ -642,6 +648,11 @@ class WheelchairLifecycleTest {
             Map<String, Function<Object[], Object>> answers = new HashMap<>();
             answers.put("getPersistentDataContainer", args -> container);
             answers.put("isValid", args -> valid);
+            answers.put("setInvisible", args -> {
+                invisible = (Boolean) args[0];
+                log.add(invisible ? "conceal" : "reveal");
+                return null;
+            });
             answers.put("remove", args -> {
                 valid = false;
                 log.add("remove");

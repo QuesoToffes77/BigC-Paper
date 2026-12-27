@@ -111,6 +111,7 @@ final class WheelchairRuntime {
         chair.setAdult();
         chair.setBreed(false);
         chair.setSilent(true);
+        conceal(chair);
         chair.setCanPickupItems(false);
         prepare(chair);
     }
@@ -123,11 +124,18 @@ final class WheelchairRuntime {
         platform.dress(chair);
     }
 
+    /** Que no se vea el chancho en los ticks que faltan para que el modelo lo tape. {@link #track} lo vuelve a mostrar. */
+    void conceal(Entity chair) {
+        ((Pig) chair).setInvisible(true);
+    }
+
     /** Una silla que se acaba de cargar (o que ya estaba al recargar el plugin). */
     void track(Entity entity) {
         if (isChair(entity) && entity.isValid()) {
             prepare((Pig) entity);
             models.attach(entity);
+            // BetterModel ya lo tapa; en Bedrock, donde no hay modelo, es lo único que se ve
+            ((Pig) entity).setInvisible(false);
             if (!riders(entity).isEmpty()) {
                 driven.put((Pig) entity, entity.getLocation().toVector());
             }
