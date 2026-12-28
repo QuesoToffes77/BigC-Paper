@@ -2429,6 +2429,19 @@ mission-system:
       params:
         module: caichet
         event: "caichet:despertar"
+    # Solo entra en la rotacion con el modulo wheelchair prendido (params.module).
+    daily-wheelchair-craft:
+      scope: daily
+      title: "Sobre ruedas"
+      description: "Craftea una Silla de Ruedas."
+      type: MODULE_EVENT
+      goal: 1
+      reward: 300.0
+      weight: 1
+      enabled: true
+      params:
+        module: wheelchair
+        event: "wheelchair:craft"
     daily-ac-vallumraptor-5:
       scope: daily
       title: "Cazador de raptores"

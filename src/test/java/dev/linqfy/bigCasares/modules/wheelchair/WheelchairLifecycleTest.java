@@ -3,6 +3,7 @@ package dev.linqfy.bigCasares.modules.wheelchair;
 import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import org.bukkit.Input;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -15,9 +16,15 @@ import org.bukkit.entity.Pig;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.CraftItemEvent;
+import org.bukkit.event.inventory.InventoryAction;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.vehicle.VehicleEnterEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.Recipe;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scoreboard.Scoreboard;
@@ -60,6 +67,33 @@ class WheelchairLifecycleTest {
     private final FakeWorld world = new FakeWorld(log);
     private final WheelchairRuntime runtime = new WheelchairRuntime(CHAIR_KEY, CUSTOM_KEY, stack -> false,
         () -> null, new WheelchairSettings(18.0, 0.8), models, platform, logger());
+
+    // ------------------------------------------------------------------ craftear
+
+    @Test
+    void onlyAChairThatWasReallyCraftedCountsForTheMission() {
+        WheelchairRuntime anyItem = new WheelchairRuntime(CHAIR_KEY, CUSTOM_KEY, stack -> true,
+            () -> null, new WheelchairSettings(18.0, 0.8), models, platform, logger());
+        AtomicInteger statistic = new AtomicInteger(4);
+        Player crafter = fake(Player.class, Map.of("getStatistic", args -> statistic.get(), "isOnline", args -> true));
+        InventoryView view = fake(InventoryView.class, Map.of("getPlayer", args -> crafter));
+        CraftItemEvent event = new CraftItemEvent(fake(Recipe.class, Map.of("getResult", args -> new ItemStack(Material.RECOVERY_COMPASS))), view, InventoryType.SlotType.RESULT, 0,
+            ClickType.SHIFT_LEFT, InventoryAction.MOVE_TO_OTHER_INVENTORY);
+        List<Player> counted = new ArrayList<>();
+        List<Runnable> later = new ArrayList<>();
+
+        new WheelchairListener(anyItem, later::add, counted::add).onCraft(event);
+        later.removeFirst().run();
+        assertTrue(counted.isEmpty(), "a full inventory fires the event but gives no chair");
+
+        new WheelchairListener(anyItem, later::add, counted::add).onCraft(event);
+        statistic.incrementAndGet();
+        later.removeFirst().run();
+        assertEquals(List.of(crafter), counted);
+
+        new WheelchairListener(runtime, later::add, counted::add).onCraft(event);
+        assertTrue(later.isEmpty(), "other recipes do not matter");
+    }
 
     // ------------------------------------------------------------------ colocar
 
@@ -121,7 +155,7 @@ class WheelchairLifecycleTest {
     void askingWhetherItCanBeHitDoesNotHitIt() {
         FakeChair chair = world.chair();
         DamageSource source = fake(DamageSource.class, Map.of());
-        WheelchairListener listener = new WheelchairListener(runtime, Runnable::run);
+        WheelchairListener listener = new WheelchairListener(runtime, Runnable::run, who -> { });
 
         HarmProbeEvent question = new HarmProbeEvent(player("Ana"), chair.entity, DamageCause.ENTITY_ATTACK, source);
         listener.onDamage(question);
@@ -225,7 +259,7 @@ class WheelchairLifecycleTest {
 
     @Test
     void aBoatDoesNotPickUpTheChairButStillTakesPlayers() {
-        WheelchairListener listener = new WheelchairListener(runtime, Runnable::run);
+        WheelchairListener listener = new WheelchairListener(runtime, Runnable::run, who -> { });
         Boat boat = fake(Boat.class, Map.of());
         VehicleEnterEvent chair = new VehicleEnterEvent(boat, world.chair().entity);
         VehicleEnterEvent player = new VehicleEnterEvent(boat, player("Ana"));

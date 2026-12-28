@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.missions;
 
+import dev.linqfy.bigCasares.modules.wheelchair.WheelchairModule;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
@@ -61,6 +62,24 @@ class ModuleMissionTest {
             assertNotNull(target, definition.id());
             assertTrue(String.valueOf(target).startsWith("caichet:"), definition.id());
         }
+    }
+
+    @Test
+    void bundledConfigShipsTheDailyWheelchairMission() throws Exception {
+        YamlConfiguration config;
+        try (Reader reader = new InputStreamReader(
+            ModuleMissionTest.class.getResourceAsStream("/config.yml"), StandardCharsets.UTF_8)) {
+            config = YamlConfiguration.loadConfiguration(reader);
+        }
+        MissionDefinition craft = new MissionCatalogLoader().load(config).all().stream()
+            .filter(definition -> definition.id().equals("daily-wheelchair-craft")).findFirst().orElseThrow();
+
+        assertEquals(MissionScope.DAILY, craft.scope());
+        assertEquals(1, craft.goal());
+        assertTrue(MissionModule.matchesModuleEvent(craft, WheelchairModule.CRAFT_EVENT));
+        assertTrue(MissionModule.isModuleAvailable(config, craft));
+        config.set("modules.wheelchair.enabled", false);
+        assertFalse(MissionModule.isModuleAvailable(config, craft));
     }
 
     private static MissionDefinition definition(MissionType type, Map<String, Object> params) {

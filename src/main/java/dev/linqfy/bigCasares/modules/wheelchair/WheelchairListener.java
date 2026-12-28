@@ -5,6 +5,8 @@ import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Statistic;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Entity;
@@ -20,6 +22,7 @@ import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityDismountEvent;
 import org.bukkit.event.entity.EntityTransformEvent;
+import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -42,9 +45,31 @@ final class WheelchairListener implements Listener {
     /** Corre algo en el próximo tick, si el módulo sigue activo. */
     private final Consumer<Runnable> nextTick;
 
-    WheelchairListener(WheelchairRuntime runtime, Consumer<Runnable> nextTick) {
+    /** Avisa que un jugador crafteó una silla. */
+    private final Consumer<Player> crafted;
+
+    WheelchairListener(WheelchairRuntime runtime, Consumer<Runnable> nextTick, Consumer<Player> crafted) {
         this.runtime = runtime;
         this.nextTick = nextTick;
+        this.crafted = crafted;
+    }
+
+    // ---------------------------------------------------------------- craftear
+
+    /** El evento también salta cuando no sale nada (inventario lleno, algo en el cursor): cuenta si lo contó el juego. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCraft(CraftItemEvent event) {
+        ItemStack result = event.getRecipe().getResult();
+        if (!(event.getWhoClicked() instanceof Player player) || !runtime.isItem(result)) {
+            return;
+        }
+        Material material = result.getType();
+        int before = player.getStatistic(Statistic.CRAFT_ITEM, material);
+        nextTick.accept(() -> {
+            if (player.isOnline() && player.getStatistic(Statistic.CRAFT_ITEM, material) > before) {
+                crafted.accept(player);
+            }
+        });
     }
 
     // ---------------------------------------------------------------- colocar

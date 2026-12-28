@@ -4,6 +4,7 @@ import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.module.PluginModule;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
+import dev.linqfy.bigCasares.modules.missions.MissionModule;
 import dev.linqfy.bigCasares.modules.model.BetterModelAssetInstaller;
 import dev.linqfy.bigCasares.platform.ClientPlatform;
 import kr.toxicity.model.api.BetterModel;
@@ -11,11 +12,14 @@ import kr.toxicity.model.api.bukkit.event.BukkitEventApplication;
 import kr.toxicity.model.api.event.CreateEntityTrackerEvent;
 import kr.toxicity.model.api.event.ModelEventListener;
 import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Player;
 
 /** La Silla de Ruedas: se coloca en el piso, anda más rápido que cualquier caballo y cada salto es un backflip. */
 public final class WheelchairModule implements PluginModule {
 
     public static final String MODULE_ID = "wheelchair";
+    /** Lo que se le cuenta a las misiones cada vez que alguien craftea una silla. */
+    public static final String CRAFT_EVENT = "wheelchair:craft";
     /** Después del arranque BetterModel todavía puede estar cargando: se reinstalan los modelos. */
     private static final long DELAYED_MODEL_INSTALL_TICKS = 60L;
 
@@ -67,7 +71,7 @@ public final class WheelchairModule implements PluginModule {
             new BukkitWheelchairPlatform(), plugin.getLogger());
         registrations.ownCleanup("wheelchair-runtime", runtime::shutdown);
         registrations.registerListener("wheelchair-listener", new WheelchairListener(runtime,
-            task -> plugin.getServer().getScheduler().runTask(plugin, registrations.guard(task))));
+            task -> plugin.getServer().getScheduler().runTask(plugin, registrations.guard(task)), this::recordCraft));
         registrations.scheduleDelayed("wheelchair-model-reinstall", () -> {
             ghosts.recover();
             BetterModelAssetInstaller.installWheelchairModels(plugin);
@@ -75,6 +79,14 @@ public final class WheelchairModule implements PluginModule {
         }, DELAYED_MODEL_INSTALL_TICKS);
         registrations.scheduleRepeating("wheelchair-drive", runtime::tick, 1L, 1L);
         runtime.trackLoaded();
+    }
+
+    /** Para las misiones de {@code module: wheelchair} del config.yml. */
+    private void recordCraft(Player player) {
+        MissionModule missions = plugin.getMissionModule();
+        if (missions != null && missions.isEnabled()) {
+            missions.recordModuleEvent(player, CRAFT_EVENT, 1);
+        }
     }
 
     @Override
